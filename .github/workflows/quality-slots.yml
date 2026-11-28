@@ -373,7 +373,6 @@ jobs:
           load: true
           tags: firefly-ci:${{ github.sha }}
           cache-from: type=gha,scope=firefly-web
-          cache-to: type=gha,mode=max,scope=firefly-web
       - name: Real HTTP against the built image
         run: bun scripts/run-e2e.ts --api-only --container-image="firefly-ci:${GITHUB_SHA}"
         env:
