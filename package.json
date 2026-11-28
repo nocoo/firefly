@@ -33,7 +33,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "dotenv": "18.0.10",
     "husky": "^9.1.7",
     "oxc-parser": "0.160.0",
