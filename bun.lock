@@ -26,7 +26,7 @@
         "recharts": "^3.11.3",
         "server-only": "^0.0.1",
         "sharp": "0.35.6",
-        "tailwind-merge": "3.7.2",
+        "tailwind-merge": "3.7.3",
         "tailwindcss": "4.3.5",
         "zod": "4.6.7",
       },
@@ -67,7 +67,7 @@
     "postcss-selector-parser": ">=7.1.6",
     "qs": "^6.16.1",
     "sharp": ">=0.35.6",
-    "tailwind-merge": "3.7.2",
+    "tailwind-merge": "3.7.3",
     "undici": "7.30.1",
     "vite": ">=8.3.3",
     "ws": ">=8.20.1",
@@ -987,7 +987,7 @@
 
     "styled-jsx": ["styled-jsx@5.1.6", "", { "dependencies": { "client-only": "0.0.1" }, "peerDependencies": { "@babel/core": "*", "babel-plugin-macros": "*", "react": ">= 16.8.0 || 17.x.x || ^18.0.0-0 || ^19.0.0-0" }, "optionalPeers": ["@babel/core", "babel-plugin-macros"] }, "sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA=="],
 
-    "tailwind-merge": ["tailwind-merge@3.7.2", "", {}, "sha512-iChEpEKqfjoBSXyv5GskXgJ6KaXqRyeOTpnP2U+Kjj2JPEAp2w5VKaHtV2VziHdOvFJXnEpV0rTh/uMsZxBAgg=="],
+    "tailwind-merge": ["tailwind-merge@3.7.3", "", {}, "sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ=="],
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 
