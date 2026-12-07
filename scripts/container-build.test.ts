@@ -29,7 +29,7 @@ describe("production container", () => {
 
   it("uses the native webpack build without canary workarounds", () => {
     const pkg = JSON.parse(source("package.json"));
-    expect(pkg.dependencies.next).toBe("16.4.6");
+    expect(pkg.dependencies.next).toBe("16.5.0");
     expect(pkg.scripts.build).toBe("next build --webpack");
     expect(dockerfile).toContain("npm run build");
     expect(dockerfile).not.toMatch(
