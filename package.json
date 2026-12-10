@@ -90,6 +90,7 @@
     "ai": "7.0.183",
     "marked": "18.4.0",
     "cross-spawn": "^7.1.0",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "css-what": ">=8.1.0"
   }
 }
