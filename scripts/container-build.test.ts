@@ -86,7 +86,7 @@ describe("production container", () => {
         "**/*.pem",
         "**/*.key",
         "**/node_modules",
-        "**/.wrangler",
+        "**/.cloudflare",
       ]),
     );
   });

@@ -44,7 +44,7 @@ describe("SidecarSupervisor", () => {
     const waitUntilReady = vi.fn().mockResolvedValue(undefined);
     const onRecovered = vi.fn();
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 2,
       startProcess,
       waitUntilReady,
@@ -78,7 +78,7 @@ describe("SidecarSupervisor", () => {
       .mockReturnValueOnce(readiness.promise)
       .mockResolvedValueOnce(undefined);
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 2,
       startProcess,
       waitUntilReady,
@@ -107,7 +107,7 @@ describe("SidecarSupervisor", () => {
       .mockReturnValueOnce(replacementTwo);
     const onFatal = vi.fn();
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 2,
       startProcess,
       waitUntilReady: vi.fn().mockResolvedValue(undefined),
@@ -146,7 +146,7 @@ describe("SidecarSupervisor", () => {
       .mockReturnValueOnce(firstReadiness.promise)
       .mockResolvedValueOnce(undefined);
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 2,
       startProcess,
       waitUntilReady,
@@ -179,7 +179,7 @@ describe("SidecarSupervisor", () => {
       .mockRejectedValueOnce(new Error("health timeout"))
       .mockResolvedValueOnce(undefined);
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 2,
       startProcess,
       waitUntilReady,
@@ -207,7 +207,7 @@ describe("SidecarSupervisor", () => {
       .mockReturnValueOnce(replacement);
     const readiness = deferred<void>();
     const supervisor = new SidecarSupervisor({
-      name: "wrangler",
+      name: "cf-worker",
       maxRestarts: 1,
       startProcess,
       waitUntilReady: () => readiness.promise,

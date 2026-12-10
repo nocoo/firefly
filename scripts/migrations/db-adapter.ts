@@ -3,7 +3,7 @@
  *
  * Two implementations:
  * - CfRestAdapter     — remote Cloudflare D1 via REST API (prod)
- * - WorkerHttpAdapter — local wrangler dev worker via HTTP (local E2E)
+ * - WorkerHttpAdapter — local cf dev worker via HTTP (local E2E)
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -169,7 +169,7 @@ export class CfRestAdapter implements DbAdapter {
 }
 
 // ---------------------------------------------------------------------------
-// Worker HTTP adapter (local wrangler dev)
+// Worker HTTP adapter (local cf dev)
 // ---------------------------------------------------------------------------
 
 export class WorkerHttpAdapter implements DbAdapter {

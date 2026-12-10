@@ -6,8 +6,9 @@ Docs: [README](README.md) · [Docs](docs/README.md) · [Arch](docs/03-architectu
 ## Commands & Pitfalls
 
 - Install root & `worker/` (`--frozen-lockfile`); `.mise.toml` pins toolchain (gates fail on Bun drift).
+- Worker (`worker/cloudflare.config.ts`, `cf@1.0.0` + `@cloudflare/vite-plugin@2.0.0`): run `bun run dev` (`cf dev --mode dev -- --host 127.0.0.1 --port 8787 --strictPort`), `bun run cf:typegen` (`cf workers types`), `bun run build` (`cf build` -> `worker/.cloudflare/output`), and `bun run deploy:check` (`cf deploy --prebuilt --dry-run`) inside `worker/`.
 - Start Worker (`:8787`) before `bun run dev` (`:7028`); `bun run migrate` hits **prod** (use `bun run migrate:local`).
-- `bun run test:e2e:api` (`L3`) & `bun run test:e2e:browser` (`L4`) share `:8787`; never run with dev Worker or another E2E.
+- `bun run test:e2e:api` (`L3`) & `bun run test:e2e:browser` (`L4`) share `:8787` and isolate state under `worker/.cloudflare/e2e-<id>/`; never run with dev Worker or another E2E.
 
 ## Invariants
 
@@ -29,11 +30,11 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 ## Resources & Isolation
 
-| Lane  | Endpoint               | Boundary                                     |
-| ----- | ---------------------- | -------------------------------------------- |
-| Dev   | `:7028`, `:8787`       | Local D1; uploads hit real R2                |
-| L3/L4 | `:17028`/`:27028`      | Per-run `e2e-<id>/`, `_test_marker`, `:8787` |
-| Prod  | `https://lizheng.blog` | Read-only unless authorized; no `-test`      |
+| Lane  | Endpoint               | Boundary                                                        |
+| ----- | ---------------------- | --------------------------------------------------------------- |
+| Dev   | `:7028`, `:8787`       | Local D1; uploads hit real R2                                   |
+| L3/L4 | `:17028`/`:27028`      | Per-run `worker/.cloudflare/e2e-<id>/`, `_test_marker`, `:8787` |
+| Prod  | `https://lizheng.blog` | Read-only unless authorized; no `-test`                         |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

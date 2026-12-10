@@ -54,12 +54,10 @@ cp .env.example .env
 
 `CF_API_TOKEN` 与 `CF_D1_DATABASE_ID` 供远程迁移使用，本地 D1 初始化不需要它们。普通开发中的 R2 上传仍访问所配置的远程存储桶；只有测试 runner 使用本地文件适配器。
 
-在仓库根目录启动本地 Worker，保留该终端运行：
+在 `worker/` 目录启动本地 Worker，保留该终端运行：
 
 ```bash
-./worker/node_modules/.bin/wrangler dev --local \
-  --persist-to "$PWD/.wrangler/state/dev" -c worker/wrangler.toml \
-  --port 8787 --var WORKER_SECRET:test-secret
+cd worker && bun run dev
 ```
 
 另开终端，在仓库根目录初始化本地数据库并启动网页：
@@ -99,7 +97,7 @@ bunx playwright install chromium
 bun run test:e2e:browser
 ```
 
-浏览器 runner 使用 8787、27028 端口。两类端到端测试各自在 `worker/.wrangler/e2e-<随机>/` 下创建独立的 D1/R2 状态并写入 `_test_marker`，但共用 8787、17028、27028 端口，不要同时运行，也不要与占用 8787 的开发 Worker 同时启动。runner 注入测试会话；真实 Google 登录、外部模型调用与生产备份投递不属于这些测试的验证范围。
+浏览器 runner 使用 8787、27028 端口。两类端到端测试各自在 `worker/.cloudflare/e2e-<随机>/` 下创建独立的 D1/R2 状态并写入 `_test_marker`，但共用 8787、17028、27028 端口，不要同时运行，也不要与占用 8787 的开发 Worker 同时启动。runner 注入测试会话；真实 Google 登录、外部模型调用与生产备份投递不属于这些测试的验证范围。
 
 ## 技术栈
 

@@ -51,7 +51,7 @@ export const SLOTS: SlotDefinition[] = [
     id: "S1",
     name: "S1: Types",
     stages: ["pre-commit", "pre-push"],
-    target: "src/ + worker/src/ TypeScript (next typegen, tsc --noEmit x2 lanes)",
+    target: "src/ + worker/src/ TypeScript (next typegen, cf workers types, tsc --noEmit x2 lanes)",
     steps: [{ label: "typecheck", command: "bun run typecheck", timeoutMs: 3 * MIN }],
   },
   {
@@ -135,7 +135,7 @@ export const SLOTS: SlotDefinition[] = [
     id: "L3",
     name: "L3: Integration",
     stages: ["pre-push"],
-    target: "real HTTP against wrangler dev + next start with per-run D1/R2",
+    target: "real HTTP against cf dev + next start with per-run D1/R2",
     steps: [
       {
         label: "api e2e",

@@ -12,7 +12,7 @@
     "test:coverage": "vitest run --coverage",
     "test:worker": "cd worker && bun run test",
     "test:worker:coverage": "cd worker && bun run test:coverage",
-    "typecheck": "next typegen && tsc --noEmit && cd worker && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && cd worker && bun run typecheck",
     "lint": "biome check --no-errors-on-unmatched --error-on-warnings --max-diagnostics=500 .",
     "lint:fix": "biome check --write --no-errors-on-unmatched --error-on-warnings --max-diagnostics=500 .",
     "security": "bun scripts/run-security.ts",

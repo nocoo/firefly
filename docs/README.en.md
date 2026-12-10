@@ -54,12 +54,10 @@ Edit the root `.env`:
 
 `CF_API_TOKEN` and `CF_D1_DATABASE_ID` are used for remote migrations and are unnecessary for local D1 initialization. R2 uploads during ordinary development still use the configured remote bucket. Only the test runner uses the local filesystem adapter.
 
-Start the local Worker from the repository root and leave this terminal running:
+Start the local Worker from `worker/` and leave this terminal running:
 
 ```bash
-./worker/node_modules/.bin/wrangler dev --local \
-  --persist-to "$PWD/.wrangler/state/dev" -c worker/wrangler.toml \
-  --port 8787 --var WORKER_SECRET:test-secret
+cd worker && bun run dev
 ```
 
 In another terminal at the repository root, initialize local D1 and start the website:
@@ -99,7 +97,7 @@ bunx playwright install chromium
 bun run test:e2e:browser
 ```
 
-The browser runner uses ports 8787 and 27028. Both end-to-end runners share and recreate `worker/.wrangler/e2e-d1` and `.wrangler/e2e-r2`; run them sequentially, with port 8787 available before starting. The runner injects a test session. Real Google sign-in, external model calls, and production backup delivery are outside these suites' validation scope.
+The browser runner uses ports 8787 and 27028. Both end-to-end runners create isolated D1/R2 state under `worker/.cloudflare/e2e-<id>/` and write `_test_marker`; run them sequentially, with port 8787 available before starting. The runner injects a test session. Real Google sign-in, external model calls, and production backup delivery are outside these suites' validation scope.
 
 ## Stack
 

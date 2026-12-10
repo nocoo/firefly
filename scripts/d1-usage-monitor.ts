@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 /** Read Cloudflare analytics; never query or write the application database. */
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
@@ -75,24 +74,8 @@ export async function sample(stateDir: string) {
     end: new Date(intervalEnd).toISOString(),
   };
 
-  // Wrangler refreshes its own OAuth session. Do not copy tokens into config,
-  // logs, launchd plists or GitHub. A neutral cwd avoids project dotenv tokens.
-  const wrangler = resolve(import.meta.dirname, "../worker/node_modules/.bin/wrangler");
-  const auth = JSON.parse(
-    execFileSync(wrangler, ["auth", "token", "--json"], {
-      cwd: stateDir,
-      encoding: "utf8",
-      timeout: 45_000,
-      env: {
-        PATH: process.env.PATH,
-        HOME: homedir(),
-        TMPDIR: process.env.TMPDIR,
-        WRANGLER_SEND_METRICS: "false",
-      },
-      stdio: ["ignore", "pipe", "ignore"],
-    }),
-  );
-  if (!auth.token) throw new Error("Wrangler authentication unavailable");
+  const token = process.env.CLOUDFLARE_API_TOKEN || process.env.CF_API_TOKEN;
+  if (!token) throw new Error("Cloudflare API token unavailable (set CLOUDFLARE_API_TOKEN)");
 
   const query = `query($account: string, $database: string, $dailyStart: Date, $today: Date, $start: Time, $end: Time) {
     viewer { accounts(filter: {accountTag: $account}) {
@@ -109,7 +92,7 @@ export async function sample(stateDir: string) {
   }`;
   const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
-    headers: { Authorization: `Bearer ${auth.token}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(45_000),
   });
@@ -238,12 +221,7 @@ if (import.meta.main) {
   try {
     await sample(stateDir);
   } catch (error) {
-    // execFileSync errors can carry captured stdout; never serialize the error
-    // object because authentication output contains a bearer token.
-    const message =
-      error instanceof Error && "stdout" in error
-        ? "Wrangler authentication failed"
-        : String(error);
+    const message = String(error);
     save(join(stateDir, "status.json"), {
       ok: false,
       failedAt: new Date().toISOString(),

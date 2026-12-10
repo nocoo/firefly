@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
- * E2E Runner — starts local wrangler worker + Next.js, runs E2E tests, tears down.
+ * E2E Runner — starts local cf dev worker + Next.js, runs E2E tests, tears down.
  *
  * All test infrastructure is local — no remote Cloudflare resources required:
- *   - D1: wrangler dev --local with a fresh per-run directory (Miniflare SQLite)
+ *   - D1: cf dev --mode test with a fresh per-run directory (Miniflare SQLite)
  *   - R2: filesystem adapter via E2E_R2_LOCAL_DIR (see src/lib/r2-client.ts)
  *   - Auth: bypassed via E2E_SKIP_AUTH=true
  *
@@ -16,7 +16,7 @@
  *   Dev:     7028
  *   API E2E: 17028 (10000 + dev)
  *   BDD E2E: 27028 (20000 + dev)
- *   Worker:  8787  (wrangler default, local only)
+ *   Worker:  8787  (local only)
  */
 import { spawn, type Subprocess } from "bun";
 import {
@@ -40,8 +40,8 @@ import { SidecarSupervisor } from "./e2e-sidecar";
 // Use the current bun binary path for spawning subprocesses
 const BUN = process.execPath;
 
-// Resolve wrangler binary from the worker's node_modules
-const WRANGLER = `${process.cwd()}/worker/node_modules/.bin/wrangler`;
+// Resolve cf binary from the worker's node_modules
+const CF = `${process.cwd()}/worker/node_modules/.bin/cf`;
 
 const DEV_PORT = 7028;
 const API_E2E_PORT = DEV_PORT + 10000; // 17028
@@ -70,8 +70,8 @@ if (
 // Each run owns fresh D1/R2 state and a non-production Worker binding.
 // ---------------------------------------------------------------------------
 
-mkdirSync(resolve("worker/.wrangler"), { recursive: true });
-const RUN_DIR = mkdtempSync(resolve("worker/.wrangler/e2e-"));
+mkdirSync(resolve("worker/.cloudflare"), { recursive: true });
+const RUN_DIR = mkdtempSync(resolve("worker/.cloudflare/e2e-"));
 const RUN_ID = crypto.randomUUID();
 const PERSIST_D1 = join(RUN_DIR, "d1");
 const PERSIST_R2 = join(RUN_DIR, "r2");
@@ -86,22 +86,6 @@ function seedLocalR2TestAsset(): void {
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, readFileSync(sampleJpeg));
 }
-const WORKER_CONFIG = join(RUN_DIR, "wrangler.json");
-writeFileSync(
-  WORKER_CONFIG,
-  JSON.stringify({
-    name: "firefly-e2e-local",
-    main: resolve("worker/src/index.ts"),
-    compatibility_date: "2026-03-01",
-    d1_databases: [
-      {
-        binding: "DB",
-        database_name: "firefly-e2e-local",
-        database_id: "00000000-0000-0000-0000-000000000000",
-      },
-    ],
-  }),
-);
 
 // ---------------------------------------------------------------------------
 // Log capture — worker/next stdout+stderr land here so CI failures leave
@@ -110,9 +94,8 @@ writeFileSync(
 // so the CI job page shows them without extra tooling.
 // ---------------------------------------------------------------------------
 
-const LOG_DIR = resolve(".wrangler/e2e-logs");
+const LOG_DIR = resolve(".cloudflare/e2e-logs");
 const WORKER_LOG = join(LOG_DIR, "worker.log");
-const WRANGLER_DEBUG_LOG = join(LOG_DIR, "wrangler-debug.log");
 const NEXT_LOG = (port: number) => join(LOG_DIR, `next-${port}.log`);
 
 function prepareLogDir(): void {
@@ -139,7 +122,7 @@ function dumpLogsOnFailure(): void {
 }
 
 function collectLogPaths(): string[] {
-  const paths = [WORKER_LOG, WRANGLER_DEBUG_LOG];
+  const paths = [WORKER_LOG];
   if (apiOnly || !browserOnly) paths.push(NEXT_LOG(API_E2E_PORT));
   if (browserOnly || !apiOnly) paths.push(NEXT_LOG(BROWSER_E2E_PORT));
   return paths;
@@ -224,28 +207,22 @@ function startWorkerProcess(): Subprocess {
   const logFd = openLogFd(WORKER_LOG);
   const proc = spawn(
     [
-      WRANGLER,
+      CF,
       "dev",
-      "--local",
-      "--config",
-      WORKER_CONFIG,
-      `--persist-to=${PERSIST_D1}`,
+      "--mode",
+      "test",
+      "--",
+      "--host",
+      "127.0.0.1",
       "--port",
       String(WORKER_PORT),
-      "--var",
-      "WORKER_SECRET:test-secret",
+      "--strictPort",
     ],
     {
       cwd: `${process.cwd()}/worker`,
-      // WRANGLER_LOG=info keeps the file readable while still surfacing
-      // startup, disconnect, and exit signatures relevant to STU-2495.
-      // Wrangler writes richer diagnostics to its own debug file than it
-      // emits on stderr. Pin that file inside LOG_DIR so failure dumps include
-      // the real exception instead of only Wrangler's blank `[ERROR]` banner.
       env: {
         ...SYSTEM_ENV,
-        WRANGLER_LOG: "info",
-        WRANGLER_LOG_PATH: WRANGLER_DEBUG_LOG,
+        CF_PERSIST_DIR: PERSIST_D1,
       },
       stdout: logFd,
       stderr: logFd,
@@ -257,19 +234,19 @@ function startWorkerProcess(): Subprocess {
 
 function createWorkerSupervisor(): SidecarSupervisor<Subprocess> {
   return new SidecarSupervisor({
-    name: "wrangler",
+    name: "cf-worker",
     maxRestarts: 2,
     startProcess: startWorkerProcess,
     waitUntilReady: () =>
       waitForServer(`http://localhost:${WORKER_PORT}/api/v1/health`, 15_000, true),
     onUnexpectedExit: (code) => {
-      console.error(`❌ Sidecar 'wrangler (code ${code})' exited unexpectedly mid-run`);
+      console.error(`❌ Sidecar 'cf-worker (code ${code})' exited unexpectedly mid-run`);
     },
     onRestart: (attempt, maxRestarts) => {
-      console.warn(`↻ Restarting wrangler after transient exit (${attempt}/${maxRestarts})...`);
+      console.warn(`↻ Restarting cf-worker after transient exit (${attempt}/${maxRestarts})...`);
     },
     onRecovered: (attempt) => {
-      console.log(`✓ Wrangler recovered after restart ${attempt}`);
+      console.log(`✓ Worker recovered after restart ${attempt}`);
     },
     onFatal: (reason) => {
       console.error(`❌ ${reason}`);

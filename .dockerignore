@@ -17,4 +17,4 @@ src/**/*.test.ts
 **/*.pem
 **/*.key
 **/node_modules
-**/.wrangler
+**/.cloudflare
