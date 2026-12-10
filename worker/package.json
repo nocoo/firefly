@@ -1,6 +1,6 @@
 {
   "name": "firefly-worker",
-  "version": "2.19.14",
+  "version": "2.19.15",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

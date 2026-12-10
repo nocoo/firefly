@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.19.15 (2026-12-10)
+
+- feat(blog): align public header and footer with hexly.ai (80px/64px single-row header, 44px controls, Chinese surface links to `/zh/`, shared `JournalHeader` with mobile drawer and independent sidebar toggle, minimal two-band 1500px footer without version or duplicate directory, and `text-scale` meta)
+- docs: normalize `AGENTS.md` to v3
+- chore: dependency updates, security overrides (`ws`, `cross-spawn`, `css-what`), and unified `pipeline.yml` CI/CD migration since `v2.19.14`
+
 ## v2.19.14 (2026-11-18)
 
 - fix(admin): refine sidebar visit-site placement and drop empty partition
