@@ -1,17 +1,12 @@
 "use client";
 
-import { HeaderTooltip, HexlyLink } from "../header-links";
-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "@nocoo/basalt/icons";
 import type { Category, Tag } from "@/models/types";
 import type { MonthlyArchive } from "@/data/entities/post";
 import type { SocialLink } from "@/data/settings";
 import { BlogSidebar } from "./blog-sidebar";
-import { JournalBrand } from "./journal-brand";
-import { JournalSurfaces } from "./journal-surfaces";
-import { JournalThemeToggle } from "./journal-theme-toggle";
+import { JournalHeader } from "./journal-header";
 import type { WechatSettings } from "@/models/wechat";
 
 interface BlogLayoutClientProps {
@@ -190,35 +185,17 @@ export function BlogLayoutClient({
 
   return (
     <>
-      <header ref={headerRef} className="blog-topbar">
-        <div className="blog-topbar-inner">
-          <HeaderTooltip label={drawerOpen ? "关闭侧边栏" : "打开侧边栏"}>
-            <button
-              ref={toggleRef}
-              type="button"
-              className="blog-sidebar-toggle"
-              aria-label={drawerOpen ? "关闭侧边栏" : "打开侧边栏"}
-              aria-expanded={drawerOpen}
-              aria-controls="blog-sidebar"
-              onClick={() => setDrawerOpen((v) => !v)}
-            >
-              {drawerOpen ? (
-                <X className="h-5 w-5" strokeWidth={1.5} />
-              ) : (
-                <Menu className="h-5 w-5" strokeWidth={1.5} />
-              )}
-            </button>
-          </HeaderTooltip>
-          <div className="journal-topbar-brand" inert={mainInert || undefined}>
-            <JournalBrand siteName={siteName} />
-          </div>
-          <JournalSurfaces inert={mainInert} />
-          <div className="blog-topbar-end" inert={mainInert || undefined}>
-            <HexlyLink className="journal-hexly-link" />
-            <JournalThemeToggle />
-          </div>
-        </div>
-      </header>
+      <JournalHeader
+        siteName={siteName}
+        headerRef={headerRef}
+        mainInert={mainInert}
+        sidebarToggle={{
+          open: drawerOpen,
+          onToggle: () => setDrawerOpen((v) => !v),
+          buttonRef: toggleRef,
+        }}
+        onMenuOpen={() => setDrawerOpen(false)}
+      />
 
       <div className="page-wrapper">
         <div className="blog-max-width">

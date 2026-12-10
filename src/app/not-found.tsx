@@ -1,10 +1,7 @@
-import { HexlyLink } from "../components/header-links";
 import Link from "next/link";
 import { connection } from "next/server";
 import "./(blog)/journal.css";
-import { JournalBrand } from "@/components/blog/journal-brand";
-import { JournalSurfaces } from "@/components/blog/journal-surfaces";
-import { JournalThemeToggle } from "@/components/blog/journal-theme-toggle";
+import { JournalHeader } from "@/components/blog/journal-header";
 import { JournalThemeColor } from "@/components/blog/journal-theme-color";
 import { getDb } from "@/lib/db";
 import { getSiteSettings, listPosts } from "@/data/public-content";
@@ -26,18 +23,7 @@ export default async function NotFound() {
   return (
     <div className="blog-shell journal-theme">
       <JournalThemeColor />
-      <header className="blog-topbar">
-        <div className="blog-topbar-inner">
-          <div className="journal-topbar-brand">
-            <JournalBrand siteName={settings.siteName} />
-          </div>
-          <JournalSurfaces />
-          <div className="blog-topbar-end">
-            <HexlyLink className="journal-hexly-link" />
-            <JournalThemeToggle />
-          </div>
-        </div>
-      </header>
+      <JournalHeader siteName={settings.siteName} />
       <div className="page-wrapper">
         <main id="main" className="blog-main">
           <div className="blog-main-inner blog-main-inner-post">

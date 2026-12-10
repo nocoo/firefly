@@ -95,6 +95,9 @@ export async function generateMetadata(): Promise<Metadata> {
       icon: "/api/favicon",
       apple: "/api/favicon?size=180",
     },
+    other: {
+      "text-scale": "scale",
+    },
   };
 }
 

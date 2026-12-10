@@ -1,34 +1,38 @@
 import Link from "next/link";
 
+const isDev = process.env.NODE_ENV === "development";
+
 export const journalSurfaceUrls = {
-  play:
-    process.env.NODE_ENV === "development"
-      ? "https://lizheng-me.dev.hexly.ai/"
-      : "https://lizheng.me/",
-  resume:
-    process.env.NODE_ENV === "development"
-      ? "https://lizheng-dev.dev.hexly.ai/"
-      : "https://lizheng.dev/",
-  portfolio: "https://hexly.ai",
+  play: isDev ? "https://lizheng-me.dev.hexly.ai/zh/" : "https://lizheng.me/zh/",
+  resume: isDev ? "https://lizheng-dev.dev.hexly.ai/zh/" : "https://lizheng.dev/zh/",
+  portfolio: isDev ? "https://index.dev.hexly.ai/" : "https://hexly.ai/",
 };
 
 const SURFACES = [
-  { id: "play", name: "Play", href: journalSurfaceUrls.play },
-  { id: "blog", name: "Journal", href: "/" },
-  { id: "resume", name: "Résumé", href: journalSurfaceUrls.resume },
-  { id: "portfolio", name: "Portfolio", href: journalSurfaceUrls.portfolio },
+  { id: "play", name: "主页", href: journalSurfaceUrls.play },
+  { id: "blog", name: "博客", href: "/" },
+  { id: "resume", name: "简历", href: journalSurfaceUrls.resume },
+  { id: "portfolio", name: "作品集", href: journalSurfaceUrls.portfolio },
 ] as const;
 
-export function JournalSurfaces({ inert }: { inert?: boolean }) {
+export function JournalSurfaces({ inert, onSelect }: { inert?: boolean; onSelect?: () => void }) {
   return (
     <nav className="journal-surfaces" aria-label="访问面" inert={inert}>
       {SURFACES.map((surface) =>
         surface.id === "blog" ? (
-          <Link key={surface.id} href={surface.href} prefetch={false} aria-current="true" lang="en">
+          <Link
+            key={surface.id}
+            href={surface.href}
+            prefetch={false}
+            data-surface-link={surface.id}
+            aria-current="true"
+            lang="zh-CN"
+            {...(onSelect ? { onClick: onSelect } : {})}
+          >
             {surface.name}
           </Link>
         ) : (
-          <a key={surface.id} href={surface.href} lang="en">
+          <a key={surface.id} href={surface.href} data-surface-link={surface.id} lang="zh-CN">
             {surface.name}
           </a>
         ),

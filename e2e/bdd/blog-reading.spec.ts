@@ -85,5 +85,54 @@ test.describe("Blog reading smoke", () => {
       waitUntil: "networkidle",
     });
     expect(response?.status()).toBe(404);
+    await expect(page.locator(".journal-surfaces a")).toHaveText([
+      "主页",
+      "博客",
+      "简历",
+      "作品集",
+    ]);
+    await expect(page.locator(".journal-hexly-link")).toHaveCount(0);
+  });
+
+  test("Public header and footer align with shared chrome on desktop and mobile", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator(".journal-surfaces a")).toHaveText([
+      "主页",
+      "博客",
+      "简历",
+      "作品集",
+    ]);
+    await expect(page.locator(".journal-surfaces a[aria-current='true']")).toHaveText("博客");
+    await expect(page.locator(".journal-hexly-link")).toHaveCount(0);
+    await expect(page.locator(".journal-footer-version")).toHaveCount(0);
+    await expect(page.locator(".footer-copyright-full")).toContainText(
+      "Zheng Li. All rights reserved.",
+    );
+    await expect(page.locator(".public-formats a")).toHaveText(["RSS", "Sitemap", "llms.txt"]);
+    await expect(page.locator(".footer-curiosity")).toHaveText("BUILT WITH CURIOSITY.");
+    await expect(page.locator('.journal-footer-bottom a[href="#main"]')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const menuBtn = page.locator(".journal-menu-toggle");
+    const drawer = page.locator("#mobile-nav-drawer");
+    await expect(menuBtn).toBeVisible();
+    await expect(drawer).toBeHidden();
+    await menuBtn.click();
+    await expect(menuBtn).toHaveAttribute("aria-expanded", "true");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator(".journal-view-links a")).toHaveText(["文章", "归档", "搜索"]);
+    await expect(drawer.locator(".journal-surfaces a")).toHaveText([
+      "主页",
+      "博客",
+      "简历",
+      "作品集",
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(page.locator(".footer-copyright-short")).toBeVisible();
+    await expect(page.locator(".footer-curiosity")).toBeVisible();
   });
 });
