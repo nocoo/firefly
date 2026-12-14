@@ -481,9 +481,7 @@ import { getAiAgentByApiKey, type AiAgent } from "@/data/entities/ai-agent";
 
 // New union type for auth results
 export type McpAuthResult =
-  | { type: "oauth"; token: McpToken }
-  | { type: "agent"; agent: AiAgent }
-  | null;
+  { type: "oauth"; token: McpToken } | { type: "agent"; agent: AiAgent } | null;
 
 // New unified auth function
 export async function validateMcpAuth(db: Db, authHeader: string | null): Promise<McpAuthResult> {

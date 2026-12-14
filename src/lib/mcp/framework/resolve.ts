@@ -7,9 +7,7 @@ import type { Db } from "@/lib/db";
 export type IdOrSlug = { id?: string; slug?: string };
 
 export type ResolveResult =
-  | { type: "id"; value: string }
-  | { type: "slug"; value: string }
-  | { error: string };
+  { type: "id"; value: string } | { type: "slug"; value: string } | { error: string };
 
 /**
  * Validate that exactly one of id or slug is provided.

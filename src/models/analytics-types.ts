@@ -112,7 +112,4 @@ export interface OtherBotDetailResponse {
 }
 
 export type SourceDetailResponse =
-  | HumanDetailResponse
-  | SearchDetailResponse
-  | AiBotDetailResponse
-  | OtherBotDetailResponse;
+  HumanDetailResponse | SearchDetailResponse | AiBotDetailResponse | OtherBotDetailResponse;
