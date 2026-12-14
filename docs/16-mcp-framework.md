@@ -224,9 +224,7 @@ export interface EntityConfig<T = unknown> {
 export type IdOrSlug = { id?: string; slug?: string };
 
 export type ResolveResult =
-  | { type: "id"; value: string }
-  | { type: "slug"; value: string }
-  | { error: string };
+  { type: "id"; value: string } | { type: "slug"; value: string } | { error: string };
 
 export function validateIdOrSlug(args: IdOrSlug): ResolveResult {
   if (args.id && args.slug) return { error: "Provide either id or slug, not both." };
