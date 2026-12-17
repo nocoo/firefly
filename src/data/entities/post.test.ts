@@ -18,6 +18,7 @@ import {
   listMonthlyArchives,
   listPostYears,
   getAdjacentPosts,
+  getRelatedPosts,
   invalidatePostCaches,
   getPostRowid,
   searchPosts,
@@ -1849,5 +1850,70 @@ describe("searchPosts branch coverage", () => {
       },
       { retry: "idempotent" },
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getRelatedPosts
+// ---------------------------------------------------------------------------
+
+describe("getRelatedPosts", () => {
+  let db: Db;
+  beforeEach(() => {
+    db = createMockDb();
+  });
+
+  it("queries related posts with category fallback and default limit", async () => {
+    const mockRelated = [{ id: "p2", slug: "post-2", title: "Post 2", published_at: now - 100 }];
+    vi.mocked(db.query).mockResolvedValue({
+      results: mockRelated,
+      meta: { changes: 0, duration: 1 },
+    });
+
+    const res = await getRelatedPosts(db, "post-1", "cat-1");
+    expect(res).toEqual(mockRelated);
+    const [sql, params] = vi.mocked(db.query).mock.calls[0];
+    expect(sql).toContain("LEFT JOIN post_tags");
+    expect(sql).toContain("HAVING COUNT(pt.tag_id) > 0 OR (? IS NOT NULL AND p.category_id = ?)");
+    expect(sql).not.toContain("NOT IN");
+    expect(params).toEqual(["post-1", "post-1", "cat-1", "cat-1", "cat-1", "cat-1", 4]);
+  });
+
+  it("excludes adjacent slugs when provided and supports null category", async () => {
+    vi.mocked(db.query).mockResolvedValue({
+      results: [],
+      meta: { changes: 0, duration: 1 },
+    });
+
+    await getRelatedPosts(db, "post-1", null, ["prev-slug", "", "next-slug"], 6);
+    const [sql, params] = vi.mocked(db.query).mock.calls[0];
+    expect(sql).toContain("AND p.slug NOT IN (?, ?)");
+    expect(params).toEqual([
+      "post-1",
+      "post-1",
+      "prev-slug",
+      "next-slug",
+      null,
+      null,
+      null,
+      null,
+      6,
+    ]);
+  });
+
+  it("clamps limit between 1 and 10 and falls back on non-finite", async () => {
+    vi.mocked(db.query).mockResolvedValue({
+      results: [],
+      meta: { changes: 0, duration: 1 },
+    });
+
+    await getRelatedPosts(db, "post-1", null, [], 50);
+    expect(vi.mocked(db.query).mock.calls[0][1]?.at(-1)).toBe(10);
+
+    await getRelatedPosts(db, "post-1", null, [], 0);
+    expect(vi.mocked(db.query).mock.calls[1][1]?.at(-1)).toBe(1);
+
+    await getRelatedPosts(db, "post-1", null, [], Infinity);
+    expect(vi.mocked(db.query).mock.calls[2][1]?.at(-1)).toBe(4);
   });
 });

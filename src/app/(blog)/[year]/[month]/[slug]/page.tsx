@@ -8,6 +8,7 @@ import {
   getPostBySlug,
   getPostTags,
   getAdjacentPosts,
+  getRelatedPosts,
   listCommentsByPost,
 } from "@/data/public-content";
 import { isAdminSession } from "@/lib/auth";
@@ -31,6 +32,7 @@ import { ContentImageLightbox } from "@/components/blog/content-image-lightbox";
 import { ReferenceCard } from "@/components/blog/reference-card";
 import { PodcastPlayerSection } from "@/components/blog/podcast-player-section";
 import { ArticleNav } from "@/components/blog/article-nav";
+import { RelatedPosts } from "@/components/blog/related-posts";
 import { CodeBlockActions } from "@/components/blog/code-block-actions";
 import { ArticleToc } from "@/components/blog/article-toc";
 import { getPostAuthor, getPostAuthorForMeta } from "@/lib/ai-agent/author";
@@ -97,20 +99,26 @@ export default async function PostPage({ params }: PostPageProps) {
     }
   }
 
-  const tags = await getPostTags(db, post.id);
-  const { settings, identity } = await loadSiteIdentity(db);
-  const isAdmin = await isAdminSession();
+  const [tags, { settings, identity }, isAdmin, adjacent] = await Promise.all([
+    getPostTags(db, post.id),
+    loadSiteIdentity(db),
+    isAdminSession(),
+    post.published_at
+      ? getAdjacentPosts(db, post.published_at, post.id)
+      : Promise.resolve({ prev: null, next: null }),
+  ]);
   const showComments = settings.commentsEnabled && !!post.comment_enabled;
 
   // Resolve author (agent or site owner) - now synchronous with JOINed data
   const author = getPostAuthor(post);
 
-  // Adjacent posts for keyboard navigation
-  const adjacent = post.published_at
-    ? await getAdjacentPosts(db, post.published_at, post.id)
-    : { prev: null, next: null };
   const prevHref = adjacent.prev ? postPath(adjacent.prev.slug, adjacent.prev.published_at) : null;
   const nextHref = adjacent.next ? postPath(adjacent.next.slug, adjacent.next.published_at) : null;
+
+  const excludeSlugs = [adjacent.prev?.slug, adjacent.next?.slug].filter((s): s is string =>
+    Boolean(s),
+  );
+  const relatedPosts = await getRelatedPosts(db, post.id, post.category_id, excludeSlugs, 4);
 
   const html = renderMarkdown(post.content, {
     optimizeImages: process.env.NODE_ENV === "production",
@@ -129,8 +137,14 @@ export default async function PostPage({ params }: PostPageProps) {
 
   const tagNames = tags.map((tg) => tg.name);
 
-  // JSON-LD always has author now (either agent or site owner)
-  const jsonLdAuthor = { name: author.name };
+  // Only override JSON-LD author for AI agents or guest human authors so the
+  // site owner's posts emit the unified cross-site @id Person entity.
+  const isNonOwnerAuthor =
+    author.type === "agent" ||
+    (Boolean(author.id) &&
+      Boolean(settings.defaultHumanId) &&
+      author.id !== settings.defaultHumanId);
+  const jsonLdAuthor = isNonOwnerAuthor ? { name: author.name } : undefined;
 
   return (
     <>
@@ -255,6 +269,8 @@ export default async function PostPage({ params }: PostPageProps) {
           <CommentsSection postId={post.id} isAdmin={isAdmin} />
         </Suspense>
       )}
+
+      <RelatedPosts posts={relatedPosts} />
 
       <ArticleNav
         prevHref={prevHref}

@@ -132,18 +132,21 @@ export function ArticleNav({ prevHref, prevTitle, nextHref, nextTitle }: Article
         </Link>
 
         {/* Right: prev/next */}
-        <div className="flex items-center gap-4 text-sm">
+        <div className="article-nav-adjacent flex flex-wrap items-center gap-4 text-sm">
           {prevHref ? (
             <Link
               href={prevHref}
               prefetch={false}
-              className="text-blog-text transition-colors hover:text-blog-accent"
+              className="article-nav-link text-blog-text transition-colors hover:text-blog-accent"
               title={prevTitle ?? undefined}
             >
-              ← 上一篇{" "}
-              <kbd className="blog-kbd hidden sm:inline" aria-hidden="true">
-                J
-              </kbd>
+              <span className="article-nav-dir">
+                ← 上一篇{" "}
+                <kbd className="blog-kbd hidden sm:inline" aria-hidden="true">
+                  J
+                </kbd>
+              </span>
+              {prevTitle ? <span className="article-nav-title">{prevTitle}</span> : null}
             </Link>
           ) : (
             <span className="text-blog-text/30">
@@ -158,14 +161,17 @@ export function ArticleNav({ prevHref, prevTitle, nextHref, nextTitle }: Article
             <Link
               href={nextHref}
               prefetch={false}
-              className="text-blog-text transition-colors hover:text-blog-accent"
+              className="article-nav-link article-nav-link-next text-blog-text transition-colors hover:text-blog-accent"
               title={nextTitle ?? undefined}
             >
-              下一篇{" "}
-              <kbd className="blog-kbd hidden sm:inline" aria-hidden="true">
-                K
-              </kbd>{" "}
-              →
+              <span className="article-nav-dir">
+                下一篇{" "}
+                <kbd className="blog-kbd hidden sm:inline" aria-hidden="true">
+                  K
+                </kbd>{" "}
+                →
+              </span>
+              {nextTitle ? <span className="article-nav-title">{nextTitle}</span> : null}
             </Link>
           ) : (
             <span className="text-blog-text/30">

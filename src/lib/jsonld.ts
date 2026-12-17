@@ -4,7 +4,21 @@
 
 import type { PostWithCategory } from "@/models/types";
 import type { SiteIdentity } from "./seo";
-import { SITE_URL, postPath, formatDateISO, HTML_LANG } from "./seo";
+import { SITE_URL, PERSON_ENTITY_ID, postPath, formatDateISO, HTML_LANG } from "./seo";
+
+function resolveSiteUrl(path: string): string {
+  return path === "/" || path === "" ? SITE_URL : `${SITE_URL}${path}`;
+}
+
+function siteOwnerPerson(site: SiteIdentity) {
+  return {
+    "@type": "Person" as const,
+    "@id": site.authorId ?? PERSON_ENTITY_ID,
+    name: site.siteAuthor,
+    url: SITE_URL,
+    ...(site.sameAs?.length ? { sameAs: site.sameAs } : {}),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // WebSite (home page)
@@ -18,12 +32,7 @@ export function websiteJsonLd(site: SiteIdentity): string {
     url: SITE_URL,
     description: site.siteDescription,
     inLanguage: HTML_LANG,
-    author: {
-      "@type": "Person",
-      name: site.siteAuthor,
-      url: SITE_URL,
-      ...(site.sameAs?.length ? { sameAs: site.sameAs } : {}),
-    },
+    author: siteOwnerPerson(site),
   });
 }
 
@@ -43,7 +52,13 @@ export function blogPostingJsonLd(
   authorOverride?: BlogPostingAuthor,
 ): string {
   const url = `${SITE_URL}${postPath(post.slug, post.published_at)}`;
-  const author = authorOverride ?? { name: site.siteAuthor, url: SITE_URL };
+  const authorNode = authorOverride
+    ? {
+        "@type": "Person",
+        name: authorOverride.name,
+        ...(authorOverride.url ? { url: authorOverride.url } : {}),
+      }
+    : siteOwnerPerson(site);
 
   return JSON.stringify({
     "@context": "https://schema.org",
@@ -57,16 +72,8 @@ export function blogPostingJsonLd(
     description: post.excerpt ?? "",
     inLanguage: HTML_LANG,
     ...(post.featured_image ? { image: post.featured_image } : {}),
-    author: {
-      "@type": "Person",
-      name: author.name,
-      ...(author.url ? { url: author.url } : {}),
-    },
-    publisher: {
-      "@type": "Person",
-      name: site.siteAuthor,
-      ...(site.sameAs?.length ? { sameAs: site.sameAs } : {}),
-    },
+    author: authorNode,
+    publisher: siteOwnerPerson(site),
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": url,
@@ -94,7 +101,7 @@ export function breadcrumbJsonLd(items: BreadcrumbItem[]): string {
       "@type": "ListItem",
       position: i + 1,
       name: item.name,
-      item: `${SITE_URL}${item.href}`,
+      item: resolveSiteUrl(item.href),
     })),
   });
 }
@@ -113,7 +120,7 @@ export function collectionPageJsonLd(name: string, path: string, items: Collecti
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name,
-    url: `${SITE_URL}${path}`,
+    url: resolveSiteUrl(path),
     inLanguage: HTML_LANG,
     mainEntity: {
       "@type": "ItemList",

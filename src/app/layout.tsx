@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
 import { IBM_Plex_Sans, IBM_Plex_Mono, IBM_Plex_Serif } from "next/font/google";
-import { SITE_URL, OG_LOCALE, HTML_LANG, twitterAccountMeta } from "@/lib/seo";
+import { SITE_URL, OG_LOCALE, HTML_LANG, twitterAccountMeta, rssAlternateTypes } from "@/lib/seo";
 import { getDb } from "@/lib/db";
 import { getSiteSettings } from "@/data/public-content";
 import { loadSiteIdentity } from "@/lib/site-identity";
@@ -73,9 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: SITE_URL,
       languages: { [HTML_LANG]: SITE_URL },
-      types: {
-        "application/rss+xml": "/feed.xml",
-      },
+      types: rssAlternateTypes(settings.siteName),
     },
     openGraph: {
       type: "website",

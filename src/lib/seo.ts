@@ -18,6 +18,9 @@ export const OG_LOCALE = "zh_CN";
 /** BCP 47 language tag (hyphen format). */
 export const HTML_LANG = "zh-CN";
 
+/** Cross-site canonical Person entity @id shared with lizheng.me / hexly.ai / his.fm. */
+export const PERSON_ENTITY_ID = "https://lizheng.me/#person";
+
 /**
  * Subset of SiteSettings needed by SEO helpers.
  * Avoids circular dependency with data layer.
@@ -29,6 +32,7 @@ export interface SiteIdentity {
   siteAuthor: string;
   authorEmail: string;
   twitterHandle: string;
+  authorId?: string;
   sameAs?: string[];
 }
 
@@ -62,22 +66,31 @@ export function twitterAccountMeta(handle: string) {
   return account ? { site: `@${account}`, creator: `@${account}` } : {};
 }
 
+/** RSS alternate metadata entry shared across root layout and page metadata. */
+export function rssAlternateTypes(siteName: string) {
+  return {
+    "application/rss+xml": [{ url: "/feed.xml", title: `${siteName} RSS` }],
+  };
+}
+
 /** Homepage copy and artwork are curated together; articles use buildPageMeta. */
 export function buildHomeMeta(site: Pick<SiteIdentity, "siteName" | "twitterHandle">): Metadata {
+  const title = `${site.siteName} — ${homeSocial.heading}：${homeSocial.topics}`;
   const image = {
     ...homeSocial.image,
     url: new URL(homeSocial.image.url, SITE_URL).href,
   };
   return {
     // Absolute so the root layout template does not append "| siteName".
-    title: { absolute: site.siteName },
+    title: { absolute: title },
     description: homeSocial.description,
     alternates: {
       canonical: SITE_URL,
       languages: { [HTML_LANG]: SITE_URL },
+      types: rssAlternateTypes(site.siteName),
     },
     openGraph: {
-      title: site.siteName,
+      title,
       description: homeSocial.description,
       url: SITE_URL,
       siteName: site.siteName,
@@ -88,7 +101,7 @@ export function buildHomeMeta(site: Pick<SiteIdentity, "siteName" | "twitterHand
     twitter: {
       card: "summary_large_image",
       ...twitterAccountMeta(site.twitterHandle),
-      title: site.siteName,
+      title,
       description: homeSocial.description,
       images: [{ url: image.url, alt: image.alt }],
     },
@@ -123,6 +136,7 @@ export function buildPageMeta(input: PageMetaInput, site: SiteIdentity): Metadat
     alternates: {
       canonical: url,
       languages: { [HTML_LANG]: url },
+      types: rssAlternateTypes(site.siteName),
     },
     openGraph: {
       title: input.title,

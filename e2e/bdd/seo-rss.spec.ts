@@ -27,13 +27,59 @@ test.describe("SEO, RSS & image optimization smoke", () => {
     });
   });
 
-  test("Home page exposes OG meta tags and JSON-LD schema", async ({ page }) => {
+  test("Home page exposes enriched title/description, RSS link, aligned URLs, and Person entity graph", async ({
+    page,
+  }) => {
     await page.goto("/", { waitUntil: "networkidle" });
-    expect((await page.title()).length).toBeGreaterThan(0);
+    const title = await page.title();
+    expect(title).toContain("李征");
+    expect(title).toContain("软件工程");
+    expect(title).toContain("AI");
+
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(description?.length ?? 0).toBeGreaterThanOrEqual(60);
+    expect(description?.length ?? 0).toBeLessThanOrEqual(110);
+
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /.+/);
-    await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", /.+/);
-    const ldJson = page.locator('script[type="application/ld+json"]');
-    expect(await ldJson.count()).toBeGreaterThan(0);
+    await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "website");
+    await expect(page.locator('link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
+      "href",
+      /\/feed\.xml$/,
+    );
+
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    const ogUrl = await page.locator('meta[property="og:url"]').getAttribute("content");
+    expect(canonical).toBeTruthy();
+    expect(ogUrl).toBe(canonical);
+
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const parsed = blocks
+      .map((b) => JSON.parse(b) as Record<string, unknown>)
+      .filter((d) => typeof d === "object" && d !== null);
+    const website = parsed.find((d) => d["@type"] === "WebSite") as
+      | { url?: string; author?: { "@id"?: string; sameAs?: string[] } }
+      | undefined;
+    const collectionPage = parsed.find((d) => d["@type"] === "CollectionPage") as
+      | { url?: string }
+      | undefined;
+
+    expect(website?.url).toBe(canonical);
+    expect(collectionPage?.url).toBe(canonical);
+    expect(website?.author?.["@id"]).toBe("https://lizheng.me/#person");
+    expect(website?.author?.sameAs).toContain("https://his.fm/");
+  });
+
+  test("/login and /admin emit X-Robots-Tag and meta robots noindex, nofollow", async ({
+    page,
+  }) => {
+    for (const path of ["/login", "/admin"]) {
+      const response = await page.goto(path, { waitUntil: "domcontentloaded" });
+      expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        "noindex, nofollow",
+      );
+    }
   });
 
   test("/sitemap.xml and /robots.txt return expected content", async ({ page }) => {

@@ -3,7 +3,13 @@
 // ---------------------------------------------------------------------------
 
 import type { Db } from "@/lib/db";
-import type { AdjacentPost, AdjacentPosts, MonthlyArchive, PostYearCount } from "./post-types";
+import type {
+  AdjacentPost,
+  AdjacentPosts,
+  MonthlyArchive,
+  PostYearCount,
+  RelatedPost,
+} from "./post-types";
 import { archivesCache } from "./post-cache";
 
 /**
@@ -104,6 +110,57 @@ export async function getAdjacentPosts(
   ]);
 
   return { prev, next };
+}
+
+/**
+ * Find related published posts ranked by shared tag count, then same category,
+ * then publish recency. Excludes the current post and any adjacent slugs.
+ */
+export async function getRelatedPosts(
+  db: Db,
+  postId: string,
+  categoryId: string | null,
+  excludeSlugs: readonly string[] = [],
+  limit = 4,
+): Promise<RelatedPost[]> {
+  const safeLimit = Number.isFinite(limit) ? Math.min(10, Math.max(1, Math.floor(limit))) : 4;
+  const filteredExcludes = excludeSlugs.filter(Boolean);
+  const excludeClause =
+    filteredExcludes.length > 0
+      ? `AND p.slug NOT IN (${filteredExcludes.map(() => "?").join(", ")})`
+      : "";
+
+  const sql = `
+    SELECT p.id, p.slug, p.title, p.published_at
+    FROM posts p
+    LEFT JOIN post_tags pt
+      ON pt.post_id = p.id
+      AND pt.tag_id IN (SELECT tag_id FROM post_tags WHERE post_id = ?)
+    WHERE p.status = 'published'
+      AND p.published_at IS NOT NULL
+      AND p.id != ?
+      ${excludeClause}
+    GROUP BY p.id, p.slug, p.title, p.published_at, p.category_id
+    HAVING COUNT(pt.tag_id) > 0 OR (? IS NOT NULL AND p.category_id = ?)
+    ORDER BY
+      COUNT(pt.tag_id) DESC,
+      CASE WHEN ? IS NOT NULL AND p.category_id = ? THEN 1 ELSE 0 END DESC,
+      p.published_at DESC
+    LIMIT ?
+  `;
+
+  const params = [
+    postId,
+    postId,
+    ...filteredExcludes,
+    categoryId,
+    categoryId,
+    categoryId,
+    categoryId,
+    safeLimit,
+  ];
+  const { results } = await db.query<RelatedPost>(sql, params);
+  return results;
 }
 
 /** Get SQLite rowid for a post (needed before FTS delete). */

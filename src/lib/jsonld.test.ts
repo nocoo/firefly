@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { websiteJsonLd, blogPostingJsonLd, breadcrumbJsonLd, collectionPageJsonLd } from "./jsonld";
-import { SITE_URL, type SiteIdentity } from "./seo";
+import { SITE_URL, PERSON_ENTITY_ID, type SiteIdentity } from "./seo";
 import type { PostWithCategory } from "@/models/types";
 
 const testSite: SiteIdentity = {
@@ -24,7 +24,9 @@ describe("websiteJsonLd", () => {
     expect(result.name).toBe("Test Blog");
     expect(result.url).toBe(SITE_URL);
     expect(result.description).toBe("A test blog description");
+    expect(result.author["@id"]).toBe(PERSON_ENTITY_ID);
     expect(result.author.name).toBe("Test Author");
+    expect(result.author.url).toBe(SITE_URL);
   });
 
   it("exposes the site owner's other public profiles", () => {
@@ -76,20 +78,24 @@ describe("blogPostingJsonLd", () => {
     expect(result["@type"]).toBe("BlogPosting");
   });
 
-  it("uses site identity for author and publisher", () => {
+  it("uses site identity for author and publisher with shared @id", () => {
     const result = JSON.parse(blogPostingJsonLd(post, testSite));
+    expect(result.author["@id"]).toBe(PERSON_ENTITY_ID);
     expect(result.author.name).toBe("Test Author");
     expect(result.author.url).toBe(SITE_URL);
+    expect(result.publisher["@id"]).toBe(PERSON_ENTITY_ID);
     expect(result.publisher.name).toBe("Test Author");
   });
 
-  it("uses authorOverride when provided", () => {
+  it("uses authorOverride when provided without assigning owner @id", () => {
     const result = JSON.parse(
       blogPostingJsonLd(post, testSite, undefined, { name: "Claude Daily" }),
     );
+    expect(result.author["@id"]).toBeUndefined();
     expect(result.author.name).toBe("Claude Daily");
     expect(result.author.url).toBeUndefined();
     // publisher should still be site author
+    expect(result.publisher["@id"]).toBe(PERSON_ENTITY_ID);
     expect(result.publisher.name).toBe("Test Author");
   });
 
@@ -192,6 +198,8 @@ describe("breadcrumbJsonLd", () => {
     expect(result["@type"]).toBe("BreadcrumbList");
     expect(result.itemListElement).toHaveLength(3);
     expect(result.itemListElement[0].position).toBe(1);
+    expect(result.itemListElement[0].item).toBe(SITE_URL);
+    expect(result.itemListElement[1].item).toBe(`${SITE_URL}/category/tech`);
     expect(result.itemListElement[2].name).toBe("My Post");
   });
 });
@@ -206,11 +214,17 @@ describe("collectionPageJsonLd", () => {
 
     expect(result["@type"]).toBe("CollectionPage");
     expect(result.name).toBe("Tech");
+    expect(result.url).toBe(`${SITE_URL}/category/tech`);
     expect(result.mainEntity["@type"]).toBe("ItemList");
     expect(result.mainEntity.numberOfItems).toBe(2);
     expect(result.mainEntity.itemListElement).toHaveLength(2);
     expect(result.mainEntity.itemListElement[0].position).toBe(1);
     expect(result.mainEntity.itemListElement[1].name).toBe("Post 2");
+  });
+
+  it("aligns root path CollectionPage.url with canonical SITE_URL without trailing slash", () => {
+    const result = JSON.parse(collectionPageJsonLd("Home", "/", []));
+    expect(result.url).toBe(SITE_URL);
   });
 
   it("uses zh-CN inLanguage", () => {

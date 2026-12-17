@@ -100,6 +100,18 @@ export function getAdjacentPosts(db: Db, publishedAt: number, id: string) {
   );
 }
 
+export function getRelatedPosts(
+  db: Db,
+  postId: string,
+  categoryId: string | null,
+  excludeSlugs: readonly string[] = [],
+  limit = 4,
+) {
+  return readPublicContent(["related", postId, categoryId, excludeSlugs, limit], () =>
+    posts.getRelatedPosts(db, postId, categoryId, excludeSlugs, limit),
+  );
+}
+
 export function listCommentsByPost(db: Db, id: string) {
   return readPublicContent(["comments", id], async () =>
     (await loadComments(db, id)).map((comment) => ({ ...comment, author_email: null })),

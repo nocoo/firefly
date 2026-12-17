@@ -67,8 +67,18 @@ test.describe("Blog reading smoke", () => {
         }
       })
       .filter((d): d is Record<string, unknown> => d !== null);
-    expect(parsed.some((d) => d["@type"] === "BlogPosting" || d["@type"] === "Article")).toBe(true);
-    expect(parsed.some((d) => d["@type"] === "BreadcrumbList")).toBe(true);
+    const blogPosting = parsed.find(
+      (d) => d["@type"] === "BlogPosting" || d["@type"] === "Article",
+    ) as { author?: { "@id"?: string }; publisher?: { "@id"?: string } } | undefined;
+    const breadcrumb = parsed.find((d) => d["@type"] === "BreadcrumbList") as
+      | { itemListElement?: Array<{ item?: string }> }
+      | undefined;
+
+    expect(blogPosting).toBeDefined();
+    expect(blogPosting?.author?.["@id"]).toBe("https://lizheng.me/#person");
+    expect(blogPosting?.publisher?.["@id"]).toBe("https://lizheng.me/#person");
+    expect(breadcrumb).toBeDefined();
+    expect(breadcrumb?.itemListElement?.[0]?.item).not.toMatch(/\/$/);
   });
 
   test("Archive year page renders year heading and post count", async ({ page }) => {

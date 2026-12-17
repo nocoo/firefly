@@ -14,7 +14,18 @@ vi.mock("next/server", () => ({
         },
       };
     }),
-    redirect: vi.fn((url, status) => ({ type: "redirect", url, status })),
+    redirect: vi.fn((url, status) => {
+      const headers = new Map<string, string>();
+      return {
+        type: "redirect",
+        url,
+        status,
+        headers: {
+          set: (k: string, v: string) => headers.set(k.toLowerCase(), v),
+          get: (k: string) => headers.get(k.toLowerCase()) ?? null,
+        },
+      };
+    }),
     json: vi.fn((body, init) => ({ type: "json", body, init })),
     rewrite: vi.fn((url) => {
       const headers = new Map<string, string>();
@@ -70,8 +81,13 @@ function makeRequest(
 
   const url = {
     pathname,
+    searchParams: new URLSearchParams(),
     clone() {
-      const cloned = { ...this, pathname: this.pathname };
+      const cloned = {
+        ...this,
+        pathname: this.pathname,
+        searchParams: new URLSearchParams(this.searchParams),
+      };
       cloned.clone = url.clone;
       return cloned;
     },
@@ -755,6 +771,54 @@ describe("analytics navigation filtering", () => {
       expect(_testHelpers.shouldTrackNavigation(makeRequest("/", undefined, "GET", headers))).toBe(
         true,
       );
+    }
+  });
+});
+
+describe("X-Robots-Tag noindex headers on /admin and /login", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rlTestHelpers.reset();
+    vi.mocked(auth).mockResolvedValue(null);
+  });
+
+  it.each(["/admin", "/admin/posts/e8626021/edit", "/login", "/login/callback"])(
+    "isNoIndexRoute matches %s",
+    (path) => {
+      expect(_testHelpers.isNoIndexRoute(path)).toBe(true);
+    },
+  );
+
+  it.each(["/", "/2025/06/post", "/administrator", "/login-help"])(
+    "isNoIndexRoute ignores %s",
+    (path) => {
+      expect(_testHelpers.isNoIndexRoute(path)).toBe(false);
+    },
+  );
+
+  it("sets X-Robots-Tag on unauthenticated /admin/* redirect", async () => {
+    const req = makeRequest("/admin/posts/e8626021-7714-439d-9dc9-7d12605ddce8/edit");
+    const res = await proxy(req);
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("sets X-Robots-Tag on authenticated /admin response", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { email: "admin@example.com" } } as never);
+    const req = makeRequest("/admin");
+    const res = await proxy(req);
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("sets X-Robots-Tag on /login response", async () => {
+    const req = makeRequest("/login");
+    const res = await proxy(req);
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("does NOT set X-Robots-Tag on public routes", async () => {
+    for (const path of ["/", "/2025/06/ai-prefers-code-over-natural-language"]) {
+      const res = await proxy(makeRequest(path));
+      expect(res.headers.get("x-robots-tag")).toBeNull();
     }
   });
 });

@@ -13,6 +13,7 @@ vi.mock("./entities/post", () => ({
   getPostBySlug: vi.fn(),
   getPostTags: vi.fn(),
   getAdjacentPosts: vi.fn(),
+  getRelatedPosts: vi.fn(),
   listMonthlyArchives: vi.fn(),
 }));
 vi.mock("./entities/category", () => ({ listCategories: vi.fn() }));
@@ -145,12 +146,15 @@ describe("public content reads", () => {
     vi.mocked(rawPosts.getPostBySlug).mockResolvedValue(post);
     vi.mocked(rawPosts.getPostTags).mockResolvedValue([]);
     vi.mocked(rawPosts.getAdjacentPosts).mockResolvedValue({ prev: null, next: null });
+    vi.mocked(rawPosts.getRelatedPosts).mockResolvedValue([]);
     vi.mocked(rawPosts.listMonthlyArchives).mockResolvedValue([]);
     expect(await content.getPostBySlug(db, post.slug)).toBe(post);
     expect(rawPosts.getPostBySlug).toHaveBeenCalledWith(db, post.slug, "published");
     expect(await content.getPostTags(db, post.id)).toEqual([]);
     expect(await content.getAdjacentPosts(db, 123, post.id)).toEqual({ prev: null, next: null });
     expect(rawPosts.getAdjacentPosts).toHaveBeenCalledWith(db, 123, post.id);
+    expect(await content.getRelatedPosts(db, post.id, "cat-1", ["adj-1"], 4)).toEqual([]);
+    expect(rawPosts.getRelatedPosts).toHaveBeenCalledWith(db, post.id, "cat-1", ["adj-1"], 4);
     expect(await content.listMonthlyArchives(db)).toEqual([]);
     expect(rawPosts.listMonthlyArchives).toHaveBeenCalledWith(db, false);
   });

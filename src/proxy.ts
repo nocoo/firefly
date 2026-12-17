@@ -15,6 +15,7 @@ import {
 
 // Routes that require authentication
 const PROTECTED_PREFIXES = ["/admin"];
+const NOINDEX_ROBOTS = "noindex, nofollow";
 
 // Match blog post URLs: /YYYY/MM/slug
 const BLOG_POST_ROUTE = /^\/(?<year>\d{4})\/(?<month>\d{2})\/(?<slug>[^/]+)\/?$/;
@@ -51,6 +52,15 @@ function isProtectedRoute(pathname: string): boolean {
   // to a page's data URL, including when Next normalizes it after proxy.
   const pagePath = pathname.replace(/^\/_next\/data\/[^/]+\/(.*)\.json$/, "/$1");
   return PROTECTED_PREFIXES.some((prefix) => pagePath.startsWith(prefix));
+}
+
+function isNoIndexRoute(pathname: string): boolean {
+  return (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/")
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -144,15 +154,19 @@ function isProtectedApiRoute(pathname: string, method: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  return (
+  const response =
     httpsRedirect(request) ??
     skipStaticAssets(request) ??
     markdownNegotiation(request) ??
     (await authGuard(request)) ??
     rateLimitGuard(request) ??
     (await wordpressRedirect(request)) ??
-    trackAnalyticsAndContinue(request)
-  );
+    trackAnalyticsAndContinue(request);
+
+  if (isNoIndexRoute(request.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS);
+  }
+  return response;
 }
 
 // ---------------------------------------------------------------------------
@@ -420,6 +434,7 @@ export const config = {
 /** @internal — exposed for unit tests only */
 export const _testHelpers = {
   isProtectedRoute,
+  isNoIndexRoute,
   isProtectedApiRoute,
   markdownRejected,
   getRateLimitConfig,

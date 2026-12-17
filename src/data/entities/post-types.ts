@@ -89,6 +89,13 @@ export interface AdjacentPosts {
   next: AdjacentPost | null;
 }
 
+export interface RelatedPost {
+  id: string;
+  slug: string;
+  title: string;
+  published_at: number;
+}
+
 export interface SearchPostsOptions {
   query: string;
   /** Pass a status to filter, null to search all statuses, or omit for default "published". */

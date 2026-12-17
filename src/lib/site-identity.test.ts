@@ -8,6 +8,7 @@ vi.mock("@/data/public-content", () => ({
 }));
 
 import { getSiteSettings, getDefaultHuman } from "@/data/public-content";
+import { PERSON_ENTITY_ID } from "./seo";
 import { loadSiteIdentity } from "./site-identity";
 
 const settings = {
@@ -48,7 +49,16 @@ describe("loadSiteIdentity", () => {
     expect(result.settings).toBe(settings);
     expect(result.identity.siteAuthor).toBe("Li Zheng");
     expect(result.identity.siteName).toBe("Firefly");
-    expect(result.identity.sameAs).toContain("https://hexly.ai/");
+    expect(result.identity.authorId).toBe(PERSON_ENTITY_ID);
+    expect(result.identity.sameAs).toEqual(
+      expect.arrayContaining([
+        "https://lizheng.me/",
+        "https://lizheng.dev/",
+        "https://lizheng.blog/",
+        "https://his.fm/",
+        "https://hexly.ai/",
+      ]),
+    );
   });
 
   it("keeps configured HTTP profiles, removes duplicates, and excludes contact schemes", async () => {

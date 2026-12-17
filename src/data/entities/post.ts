@@ -21,6 +21,7 @@ export type {
   PostYearCount,
   AdjacentPost,
   AdjacentPosts,
+  RelatedPost,
   SearchPostsOptions,
   SearchResult,
   FtsSyncUpsert,
@@ -44,6 +45,7 @@ export {
   listMonthlyArchives,
   listPostYears,
   getAdjacentPosts,
+  getRelatedPosts,
   getPostRowid,
 } from "./post-aggregates";
 export { searchPosts, ftsSync } from "./post-search";

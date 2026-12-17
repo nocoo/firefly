@@ -893,7 +893,7 @@
     background: var(--blog-code-bg);
   }
   .article-nav {
-    margin-top: 60px;
+    margin-top: 40px;
     padding-top: 28px;
   }
   .article-nav span {
@@ -904,6 +904,78 @@
     align-items: center;
     min-height: 44px;
     gap: 6px;
+  }
+  .article-nav-adjacent {
+    gap: 12px 20px;
+  }
+  .article-nav-link {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    max-width: 280px;
+  }
+  .article-nav-link-next {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .article-nav-dir {
+    font-size: 12px;
+    color: var(--blog-muted);
+  }
+  .article-nav-title {
+    color: var(--blog-text) !important;
+    font-weight: 500;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .article-nav-link:hover .article-nav-title {
+    color: var(--blog-accent) !important;
+  }
+  .related-posts {
+    margin-top: 56px;
+    border-top: 1px solid var(--blog-separator);
+    padding-top: 28px;
+  }
+  .related-posts .journal-eyebrow {
+    margin-bottom: 16px;
+  }
+  .related-posts-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .related-posts-list a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    color: var(--blog-text);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--blog-separator);
+    transition: color 180ms;
+  }
+  .related-posts-list li:last-child a {
+    border-bottom: none;
+  }
+  .related-posts-list a:hover {
+    color: var(--blog-accent);
+  }
+  .related-posts-title {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .related-posts-date {
+    flex-shrink: 0;
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    color: var(--blog-muted);
   }
   .blog-tag-pill {
     border-radius: 4px;
@@ -1675,6 +1747,7 @@
     .journal-eyebrow,
     .journal-connect,
     .blog-code-actions,
+    .related-posts,
     .article-nav {
       display: none;
     }

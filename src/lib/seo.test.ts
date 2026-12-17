@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import {
   buildPageMeta,
   buildHomeMeta,
+  rssAlternateTypes,
   twitterAccountMeta,
   SITE_URL,
+  PERSON_ENTITY_ID,
   HTML_LANG,
   OG_LOCALE,
   formatDate,
@@ -25,12 +27,17 @@ const testSite: SiteIdentity = {
 };
 
 describe("homepage social metadata", () => {
-  it("uses an absolute title and an explicit large image instead of the root app logo", () => {
+  it("uses an enriched absolute title, 60-110 char description, RSS alternate, and explicit large image", () => {
     const meta = buildHomeMeta(testSite);
-    expect(meta.title).toEqual({ absolute: testSite.siteName });
+    const expectedTitle = `${testSite.siteName} — ${homeSocial.heading}：${homeSocial.topics}`;
+    expect(meta.title).toEqual({ absolute: expectedTitle });
+    expect(meta.description).toBe(homeSocial.description);
+    expect(homeSocial.description.length).toBeGreaterThanOrEqual(60);
+    expect(homeSocial.description.length).toBeLessThanOrEqual(110);
     expect(meta.openGraph).toMatchObject({
-      title: testSite.siteName,
+      title: expectedTitle,
       description: meta.description,
+      url: SITE_URL,
       type: "website",
       siteName: testSite.siteName,
       images: [
@@ -43,8 +50,22 @@ describe("homepage social metadata", () => {
         },
       ],
     });
-    expect(meta.twitter).toMatchObject({ card: "summary_large_image", title: testSite.siteName });
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image", title: expectedTitle });
     expect(meta.alternates?.canonical).toBe(SITE_URL);
+    expect(meta.alternates?.types).toEqual(rssAlternateTypes(testSite.siteName));
+    expect(PERSON_ENTITY_ID).toBe("https://lizheng.me/#person");
+  });
+
+  it("keeps RSS alternate links in buildPageMeta", () => {
+    const meta = buildPageMeta(
+      {
+        title: "Article",
+        description: "Desc",
+        path: "/2026/09/article",
+      },
+      testSite,
+    );
+    expect(meta.alternates?.types).toEqual(rssAlternateTypes(testSite.siteName));
   });
 
   it("keeps article titles and featured images independent of the homepage", () => {
