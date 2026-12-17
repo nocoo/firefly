@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.19.16 (2026-12-17)
+
+- fix(seo): block admin index and enrich metadata
+- Merge pull request #958 from nocoo/chore/deps-20261217
+- deps(security): bump vite 8.3.3 -> 8.4.4 (#957)
+- deps: bump @types/react 19.3.3 -> 19.3.4 (#951)
+- deps: bump oxc-parser 0.161.0 -> 0.163.0 (#946)
+- chore(lint): enforce no-skipped-tests in e2e
+- Merge pull request #952 from nocoo/chore/deps-20261215
+- deps: bump @biomejs/biome 2.6.10 -> 2.6.11 (#950)
+- deps: bump @playwright/test 1.65.2 -> 1.66.0 (#949)
+- deps: bump @types/node 26.6.11 -> 26.6.12 (#948)
+- deps: bump marked 18.4.0 -> 18.4.1 (#947)
+- deps: bump next 16.5.0 -> 16.5.1 (#945)
+- deps: bump juice 12.2.6 -> 12.2.8 (#938)
+- deps: bump ai 7.0.183 -> 7.1.5 (#933)
+- deps: bump @aws-sdk/client-s3 to 3.1189.0 (#932)
+- chore: migrate from wrangler to cf cli 1.0
+
 ## v2.19.15 (2026-12-10)
 
 - feat(blog): align public header and footer with hexly.ai (80px/64px single-row header, 44px controls, Chinese surface links to `/zh/`, shared `JournalHeader` with mobile drawer and independent sidebar toggle, minimal two-band 1500px footer without version or duplicate directory, and `text-scale` meta)
