@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.19.17 (2026-12-18)
+
+- refactor: adopt basalt login-badge component
+
 ## v2.19.16 (2026-12-17)
 
 - fix(seo): block admin index and enrich metadata
