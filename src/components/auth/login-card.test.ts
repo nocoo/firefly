@@ -37,8 +37,10 @@ describe("LoginCard", () => {
     expect(html).toContain("欢迎回来");
     expect(html).toContain("登录以管理您的博客");
     expect(html).toContain("使用 Google 登录");
-    expect(html).toContain("仅限管理员 · 授权邮箱");
-    expect(html).toContain("安全认证");
+    expect(html).not.toContain("仅限管理员 · 授权邮箱");
+    expect(html).not.toContain("安全认证");
+    expect(html).not.toContain("login-screen-footer");
+    expect(html).toContain("Google OAuth");
     expect(html).toContain("https://github.com/nocoo/firefly");
     expect(html).toContain("https://hexly.ai/projects/firefly");
     expect(html).not.toContain('role="alert"');

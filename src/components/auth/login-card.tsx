@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingScreen } from "@nocoo/basalt/components/loading-screen";
 import { LoginBadge, LoginProviderButton, LoginScreen } from "@nocoo/basalt/components/login-badge";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
@@ -44,19 +45,6 @@ function LoginContent({ logoUrl }: { logoUrl: string | null }) {
           <ThemeToggle />
         </>
       }
-      footer={
-        <p>
-          由{" "}
-          <a
-            href="https://github.com/nocoo/firefly"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-basalt-primary hover:text-basalt-primary/80 transition-colors"
-          >
-            Firefly
-          </a>
-        </p>
-      }
     >
       <LoginBadge
         brandName="Firefly"
@@ -77,14 +65,11 @@ function LoginContent({ logoUrl }: { logoUrl: string | null }) {
         title="欢迎回来"
         subtitle="登录以管理您的博客"
         error={errorMessage}
-        status="安全认证"
+        status="Google OAuth"
       >
         <LoginProviderButton provider="google" variant="secondary" onClick={handleGoogleLogin}>
           使用 Google 登录
         </LoginProviderButton>
-        <p className="text-center text-basalt-xs text-basalt-muted-foreground">
-          仅限管理员 · 授权邮箱
-        </p>
       </LoginBadge>
     </LoginScreen>
   );
@@ -96,9 +81,10 @@ export function LoginCard({ logoUrl }: { logoUrl: string | null }) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <p className="text-basalt-muted-foreground">加载中...</p>
-        </div>
+        <LoadingScreen
+          label="加载中"
+          mark={<img src="/logo-24.png" alt="" width={24} height={24} />}
+        />
       }
     >
       <LoginContent logoUrl={logoUrl} />
