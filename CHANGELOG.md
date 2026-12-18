@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.19.18 (2026-12-18)
+
+- style(login): simplify login badge card
+
 ## v2.19.17 (2026-12-18)
 
 - refactor: adopt basalt login-badge component
