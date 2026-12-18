@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.19.19 (2026-12-18)
+
+- chore: bump node to 26.15.1 and base-ci v2026.27
+
 ## v2.19.18 (2026-12-18)
 
 - style(login): simplify login badge card
