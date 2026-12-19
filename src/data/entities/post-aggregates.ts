@@ -90,7 +90,7 @@ export async function getAdjacentPosts(
     SELECT slug, title, published_at
     FROM posts
     WHERE status = 'published'
-      AND (published_at < ? OR (published_at = ? AND id < ?))
+      AND (published_at, id) < (?, ?)
     ORDER BY published_at DESC, id DESC
     LIMIT 1
   `;
@@ -99,14 +99,14 @@ export async function getAdjacentPosts(
     SELECT slug, title, published_at
     FROM posts
     WHERE status = 'published'
-      AND (published_at > ? OR (published_at = ? AND id > ?))
+      AND (published_at, id) > (?, ?)
     ORDER BY published_at ASC, id ASC
     LIMIT 1
   `;
 
   const [prev, next] = await Promise.all([
-    db.firstOrNull<AdjacentPost>(prevSql, [publishedAt, publishedAt, postId]),
-    db.firstOrNull<AdjacentPost>(nextSql, [publishedAt, publishedAt, postId]),
+    db.firstOrNull<AdjacentPost>(prevSql, [publishedAt, postId]),
+    db.firstOrNull<AdjacentPost>(nextSql, [publishedAt, postId]),
   ]);
 
   return { prev, next };
@@ -132,18 +132,29 @@ export async function getRelatedPosts(
 
   const sql = `
     SELECT p.id, p.slug, p.title, p.published_at
-    FROM posts p
-    LEFT JOIN post_tags pt
-      ON pt.post_id = p.id
-      AND pt.tag_id IN (SELECT tag_id FROM post_tags WHERE post_id = ?)
+    FROM (
+      SELECT pt2.post_id AS id, COUNT(*) AS shared_tags
+      FROM post_tags pt1
+      JOIN post_tags pt2 ON pt2.tag_id = pt1.tag_id AND pt2.post_id != ?
+      WHERE pt1.post_id = ?
+      GROUP BY pt2.post_id
+      UNION ALL
+      SELECT cp.id, 0 AS shared_tags
+      FROM posts cp
+      WHERE ? IS NOT NULL
+        AND cp.category_id = ?
+        AND cp.status = 'published'
+        AND cp.published_at IS NOT NULL
+        AND cp.id != ?
+    ) cand
+    CROSS JOIN posts p ON p.id = cand.id
     WHERE p.status = 'published'
       AND p.published_at IS NOT NULL
       AND p.id != ?
       ${excludeClause}
     GROUP BY p.id, p.slug, p.title, p.published_at, p.category_id
-    HAVING COUNT(pt.tag_id) > 0 OR (? IS NOT NULL AND p.category_id = ?)
     ORDER BY
-      COUNT(pt.tag_id) DESC,
+      MAX(cand.shared_tags) DESC,
       CASE WHEN ? IS NOT NULL AND p.category_id = ? THEN 1 ELSE 0 END DESC,
       p.published_at DESC
     LIMIT ?
@@ -152,9 +163,11 @@ export async function getRelatedPosts(
   const params = [
     postId,
     postId,
+    categoryId,
+    categoryId,
+    postId,
+    postId,
     ...filteredExcludes,
-    categoryId,
-    categoryId,
     categoryId,
     categoryId,
     safeLimit,

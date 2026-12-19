@@ -23,14 +23,15 @@ const BLOG_POST_ROUTE = /^\/(?<year>\d{4})\/(?<month>\d{2})\/(?<slug>[^/]+)\/?$/
 // API routes that require authentication (write operations)
 const PROTECTED_API_METHODS = ["POST", "PUT", "DELETE", "PATCH"];
 
-// Process-level redirect cache (5-min TTL)
+// Process-level redirect cache (24-hour TTL; redirects table is static seed data)
 interface RedirectRow {
   id: string;
   source_path: string;
   target_path: string;
   status_code: number;
 }
-const redirectCache = createCache<Map<string, RedirectRow>>(5 * 60 * 1000);
+const redirectCache = createCache<Map<string, RedirectRow>>(24 * 60 * 60 * 1000);
+let redirectInflight: Promise<Map<string, RedirectRow>> | null = null;
 
 /**
  * Check if Accept header explicitly rejects text/markdown (q=0).
@@ -337,12 +338,20 @@ async function wordpressRedirect(request: NextRequest): Promise<NextResponse | n
 
     let map = redirectCache.get();
     if (!map) {
-      const db = createDb(workerUrl, workerSecret);
-      const { results } = await db.query<RedirectRow>(
-        "SELECT id, source_path, target_path, status_code FROM redirects",
-      );
-      map = new Map(results.map((r) => [r.source_path, r]));
-      redirectCache.set(map);
+      if (!redirectInflight) {
+        const db = createDb(workerUrl, workerSecret);
+        redirectInflight = db
+          .query<RedirectRow>("SELECT id, source_path, target_path, status_code FROM redirects")
+          .then(({ results }) => {
+            const loaded = new Map(results.map((r) => [r.source_path, r]));
+            redirectCache.set(loaded);
+            return loaded;
+          })
+          .finally(() => {
+            redirectInflight = null;
+          });
+      }
+      map = await redirectInflight;
     }
 
     // Try exact match, then with trailing slash (WP URLs stored with slash)

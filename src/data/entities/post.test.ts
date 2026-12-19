@@ -1873,10 +1873,21 @@ describe("getRelatedPosts", () => {
     const res = await getRelatedPosts(db, "post-1", "cat-1");
     expect(res).toEqual(mockRelated);
     const [sql, params] = vi.mocked(db.query).mock.calls[0];
-    expect(sql).toContain("LEFT JOIN post_tags");
-    expect(sql).toContain("HAVING COUNT(pt.tag_id) > 0 OR (? IS NOT NULL AND p.category_id = ?)");
+    expect(sql).toContain("FROM post_tags pt1");
+    expect(sql).toContain("CROSS JOIN posts p ON p.id = cand.id");
+    expect(sql).not.toContain("WITH ");
     expect(sql).not.toContain("NOT IN");
-    expect(params).toEqual(["post-1", "post-1", "cat-1", "cat-1", "cat-1", "cat-1", 4]);
+    expect(params).toEqual([
+      "post-1",
+      "post-1",
+      "cat-1",
+      "cat-1",
+      "post-1",
+      "post-1",
+      "cat-1",
+      "cat-1",
+      4,
+    ]);
   });
 
   it("excludes adjacent slugs when provided and supports null category", async () => {
@@ -1891,10 +1902,12 @@ describe("getRelatedPosts", () => {
     expect(params).toEqual([
       "post-1",
       "post-1",
+      null,
+      null,
+      "post-1",
+      "post-1",
       "prev-slug",
       "next-slug",
-      null,
-      null,
       null,
       null,
       6,
