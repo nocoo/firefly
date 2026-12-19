@@ -14,9 +14,6 @@
 
 import { createDb } from "../../src/lib/db";
 
-// biome-ignore lint: allow require for dotenv
-require("dotenv").config();
-
 const WORKER_URL = process.env.WORKER_URL!;
 const WORKER_SECRET = process.env.WORKER_SECRET!;
 

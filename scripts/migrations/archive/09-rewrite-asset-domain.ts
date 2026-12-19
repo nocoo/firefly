@@ -18,9 +18,6 @@
 
 import { createDb, type Db } from "../../src/lib/db";
 
-// biome-ignore lint: allow require for dotenv
-require("dotenv").config();
-
 const OLD_DOMAIN = "assets.lizheng.me";
 const NEW_DOMAIN = "b.no.mt";
 

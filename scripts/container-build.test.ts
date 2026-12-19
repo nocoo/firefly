@@ -18,7 +18,7 @@ const requestTimeEntries = [
 describe("production container", () => {
   it("pins a shared Node 26 Debian base and the project's frozen Bun installer", () => {
     expect(dockerfile).toMatch(/FROM node:26\.\d+\.\d+-bookworm-slim@sha256:[a-f0-9]{64} AS base/);
-    expect(dockerfile).toMatch(/FROM oven\/bun:1\.2\.15@sha256:[a-f0-9]{64} AS bun/);
+    expect(dockerfile).toMatch(/FROM oven\/bun:1\.5\.0@sha256:[a-f0-9]{64} AS bun/);
     expect(dockerfile).toContain("FROM base AS dependencies");
     expect(dockerfile).toContain("FROM base AS builder");
     expect(dockerfile).toContain("FROM base AS runner");

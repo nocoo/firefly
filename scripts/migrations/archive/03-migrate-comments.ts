@@ -15,9 +15,6 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createDb } from "../../src/lib/db";
 
-// biome-ignore lint: allow require for dotenv
-require("dotenv").config();
-
 const DATA_DIR = resolve(dirname(new URL(import.meta.url).pathname), "data");
 
 const WORKER_URL = process.env.WORKER_URL!;

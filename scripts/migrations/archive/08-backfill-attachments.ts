@@ -21,8 +21,6 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
-// biome-ignore lint: allow require for dotenv
-require("dotenv").config();
 import { createDb } from "../../src/lib/db";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

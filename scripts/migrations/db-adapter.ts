@@ -7,7 +7,7 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { parse } from "dotenv";
+import { parseEnv } from "node:util";
 
 // ---------------------------------------------------------------------------
 // SQL statement splitter (quote/comment-aware)
@@ -237,8 +237,8 @@ export class WorkerHttpAdapter implements DbAdapter {
 // Factory
 // ---------------------------------------------------------------------------
 
-function loadEnvFile(path: string): Record<string, string> {
-  return existsSync(path) ? parse(readFileSync(path, "utf-8")) : {};
+function loadEnvFile(path: string): NodeJS.Dict<string> {
+  return existsSync(path) ? parseEnv(readFileSync(path, "utf-8")) : {};
 }
 
 export function createAdapter(target: "prod" | "local"): DbAdapter {

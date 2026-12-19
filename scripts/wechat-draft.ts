@@ -3,8 +3,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 import { load } from "cheerio";
-import { parse } from "dotenv";
 import sharp from "sharp";
 import { z } from "zod";
 import { renderPostExport } from "../src/lib/post-export";
@@ -87,10 +87,10 @@ async function loadCredentials(
   env: Readonly<Record<string, string | undefined>>,
   credentialsPath: string,
 ) {
-  let file: Record<string, string> = {};
+  let file: NodeJS.Dict<string> = {};
   if (!env.WECHAT_APPID || !env.WECHAT_APPSECRET) {
     try {
-      file = parse(await readFile(credentialsPath));
+      file = parseEnv(await readFile(credentialsPath, "utf-8"));
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         throw new DraftError("Could not read WeChat credentials file");
