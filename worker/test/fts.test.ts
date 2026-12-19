@@ -161,14 +161,11 @@ describe("sanitizeFtsQuery", () => {
     expect(result).toBe("");
   });
 
-  it("handles multi-token word where one token becomes empty", () => {
-    // Bun/JSC ICU splits hello:world on ":", whereas Node/V8 ICU keeps it as one token.
-    // Either way, FTS5 special chars (:) are stripped and "test" is preserved.
+  it("splits FTS5 special chars consistently across ICU runtimes", () => {
+    // Replacing FTS5 special chars with spaces before Intl.Segmenter avoids
+    // ICU MidLetter differences (e.g. ":" in "hello:world") between macOS and Linux.
     const result = sanitizeFtsQuery("hello:world test");
-    expect(result).not.toContain(":");
-    expect(result).toContain('"hello"');
-    expect(result).toContain('"world"');
-    expect(result).toContain('"test"');
+    expect(result).toBe('"hello" "world" "test"');
   });
 });
 

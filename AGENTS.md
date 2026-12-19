@@ -28,7 +28,6 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 - `L2`: `N/A` (`worker/test` mocks D1 in `L1`; `L3` hits real D1). `L1`: Bun 1.5 `bun test --coverage` + `base-ci` `lcov_gate.ts` aggregate >=90/90 (lines/functions) on `src/` & `worker/src/`; no `BRF/BRH` branch records in Bun LCOV.
 - `bun lint` lacks Biome's `css/*` (e.g. `noDuplicateProperties`), `html/*`, and `performance/noDelete` rules; `security/noSecrets` is covered by G1 `gitleaks`.
 - Root keeps `typescript` solely because Next.js 16.5+ `next build` requires it; S1 runs `bun check --no-script` on both root and `worker/`.
-- `worker/test/fts.test.ts` runs under Bun/JSC ICU where `Intl.Segmenter` splits `hello:world` on `:` (Node/V8 ICU kept it as one token).
 - `P1`: Docker API E2E; zero-dep `.githooks/` (`core.hooksPath=.githooks`) enforces `pre-commit` + `pre-push`.
 
 ## Resources & Isolation

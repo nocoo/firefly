@@ -88,18 +88,16 @@ function tokenizeUnquoted(text: string): string[] {
     const hasPrefix = word.endsWith("*");
     const raw = hasPrefix ? word.slice(0, -1) : word;
 
-    // Segment each word (handles CJK compound words)
-    const tokens = segmentText(raw).split(/\s+/).filter(Boolean);
+    // Replace FTS5 special chars with spaces before segmentation so ICU
+    // MidLetter rules (e.g. ":" in "hello:world") cannot fuse separate terms.
+    const tokens = segmentText(raw.replace(FTS5_SPECIAL, " ")).split(/\s+/).filter(Boolean);
 
     for (let i = 0; i < tokens.length; i++) {
-      const clean = tokens[i].replace(FTS5_SPECIAL, "");
-      if (!clean) continue;
-
       // Only the last token of a prefix word gets the *
       if (hasPrefix && i === tokens.length - 1) {
-        result.push(`"${clean}"*`);
+        result.push(`"${tokens[i]}"*`);
       } else {
-        result.push(`"${clean}"`);
+        result.push(`"${tokens[i]}"`);
       }
     }
   }
