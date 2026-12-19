@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.19.20 (2026-12-19)
+
+- chore: bump bun image to 1.5.0 and drop dotenv
+- chore: migrate to bun 1.5 and base-ci v2026.28
+
 ## v2.19.19 (2026-12-18)
 
 - chore: bump node to 26.15.1 and base-ci v2026.27
