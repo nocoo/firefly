@@ -25,11 +25,7 @@ export {
   resolveTopPages,
   lookupPostTitleBySlug,
 } from "./analytics-helpers";
-export type {
-  SourceType,
-  DailyRow,
-  DailyByBotRow,
-} from "./analytics-helpers";
+export type { SourceType, DailyRow, DailyByBotRow } from "./analytics-helpers";
 
 export {
   getAnalyticsOverview,

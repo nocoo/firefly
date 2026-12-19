@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "bun:test";
 import type { Db } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
 

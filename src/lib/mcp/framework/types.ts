@@ -21,9 +21,9 @@ export interface DataLayer<T> {
   getBySlug: (db: Db, slug: string, args?: unknown) => Promise<T | null>;
   // Entity implementations use concrete input types; DataLayer is intentionally
   // loose so EntityConfig can host heterogeneous CRUD modules.
-  // biome-ignore lint/suspicious/noExplicitAny: heterogeneous entity create inputs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- heterogeneous entity create inputs
   create: (db: Db, input: any) => Promise<T>;
-  // biome-ignore lint/suspicious/noExplicitAny: heterogeneous entity update inputs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- heterogeneous entity update inputs
   update: (db: Db, id: string, input: any) => Promise<T | null>;
   delete: (db: Db, id: string, args?: unknown) => Promise<boolean>;
 }

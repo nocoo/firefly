@@ -8,7 +8,7 @@
  * - handleFtsSearch(): full-text search with pagination
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { segmentText, sanitizeFtsQuery, handleFtsSync, handleFtsSearch } from "../src/fts.js";
 
 // ─── Mock Types ─────────────────────────────────────────────────────────────
@@ -162,10 +162,12 @@ describe("sanitizeFtsQuery", () => {
   });
 
   it("handles multi-token word where one token becomes empty", () => {
-    // hello:world is treated as a single word by Intl.Segmenter,
-    // and : is removed by FTS5_SPECIAL replacement
+    // Bun/JSC ICU splits hello:world on ":", whereas Node/V8 ICU keeps it as one token.
+    // Either way, FTS5 special chars (:) are stripped and "test" is preserved.
     const result = sanitizeFtsQuery("hello:world test");
-    expect(result).toContain('"helloworld"');
+    expect(result).not.toContain(":");
+    expect(result).toContain('"hello"');
+    expect(result).toContain('"world"');
     expect(result).toContain('"test"');
   });
 });

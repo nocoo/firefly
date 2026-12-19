@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17028";
 const WORKER = "http://localhost:8787";

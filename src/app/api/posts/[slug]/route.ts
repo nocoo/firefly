@@ -79,9 +79,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       referenceUrl: (body.referenceUrl ?? body.reference_url) as string | null | undefined,
       referenceTitle: (body.referenceTitle ?? body.reference_title) as string | null | undefined,
       referenceDescription: (body.referenceDescription ?? body.reference_description) as
-        | string
-        | null
-        | undefined,
+        string | null | undefined,
       referenceImage: (body.referenceImage ?? body.reference_image) as string | null | undefined,
       podcastUrl,
       tagIds: (body.tagIds ?? body.tag_ids) as string[] | undefined,

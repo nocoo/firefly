@@ -42,7 +42,7 @@ const sameDir = (a: string | undefined, b: string) => {
 
 if (indexSnapshot && !sameDir(snapshotRoot, process.cwd())) {
   console.error(
-    `G1: --index-snapshot requires GATE_SNAPSHOT_ROOT to be the current directory (got ${snapshotRoot ?? "unset"}); run .husky/pre-commit instead`,
+    `G1: --index-snapshot requires GATE_SNAPSHOT_ROOT to be the current directory (got ${snapshotRoot ?? "unset"}); run .githooks/pre-commit instead`,
   );
   process.exit(2);
 }

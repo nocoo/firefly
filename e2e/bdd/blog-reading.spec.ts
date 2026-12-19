@@ -71,8 +71,7 @@ test.describe("Blog reading smoke", () => {
       (d) => d["@type"] === "BlogPosting" || d["@type"] === "Article",
     ) as { author?: { "@id"?: string }; publisher?: { "@id"?: string } } | undefined;
     const breadcrumb = parsed.find((d) => d["@type"] === "BreadcrumbList") as
-      | { itemListElement?: Array<{ item?: string }> }
-      | undefined;
+      { itemListElement?: Array<{ item?: string }> } | undefined;
 
     expect(blogPosting).toBeDefined();
     expect(blogPosting?.author?.["@id"]).toBe("https://lizheng.me/#person");

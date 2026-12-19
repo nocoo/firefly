@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "bun:test";
 import { NextRequest } from "next/server";
 import type { Human } from "@/models/types";
 import { hashNormalizedEmail } from "@/lib/human-profile";

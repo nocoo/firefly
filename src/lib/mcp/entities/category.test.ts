@@ -2,7 +2,7 @@
 // Category Entity — Integration Tests
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "bun:test";
 import type { Category } from "@/models/types";
 import { createCrudHandlers } from "../framework/handlers";
 import {

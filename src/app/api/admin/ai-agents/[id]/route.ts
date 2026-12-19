@@ -7,6 +7,7 @@ import {
   getAiAgentBySlug,
   updateAiAgent,
   deleteAiAgent,
+  type UpdateAiAgentInput,
 } from "@/data/entities/ai-agent";
 import { getCategoryById } from "@/data/entities/category";
 
@@ -115,7 +116,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     // Build update input with normalized values
-    const updateInput: import("@/data/entities/ai-agent").UpdateAiAgentInput = {};
+    const updateInput: UpdateAiAgentInput = {};
     if (normalizedName !== undefined) updateInput.name = normalizedName;
     if (normalizedSlug !== undefined) updateInput.slug = normalizedSlug;
     if (normalizedDescription !== undefined) updateInput.description = normalizedDescription;

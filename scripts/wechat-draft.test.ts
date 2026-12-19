@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { load } from "cheerio";
 import sharp from "sharp";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { renderPostExport, type ExportablePost } from "../src/lib/post-export";
 import { runWeChatDraft } from "./wechat-draft";
 
@@ -130,7 +130,7 @@ function mockNetwork(
     return new Response(png, { headers: { "Content-Type": "image/png" } });
   });
   const log = vi.fn<(message: string) => void>();
-  return { fetcher, log, options: { env, fetch: fetcher as typeof fetch, log } };
+  return { fetcher, log, options: { env, fetch: fetcher as unknown as typeof fetch, log } };
 }
 
 function callsTo(network: ReturnType<typeof mockNetwork>, path: string) {

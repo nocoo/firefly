@@ -31,12 +31,7 @@ export type {
 
 export { invalidatePostCaches } from "./post-cache";
 export { listPosts, getPostBySlug, getPostById } from "./post-queries";
-export {
-  createPost,
-  updatePost,
-  deletePost,
-  batchUpdatePosts,
-} from "./post-mutations";
+export { createPost, updatePost, deletePost, batchUpdatePosts } from "./post-mutations";
 export { getPostTags, getPostsTagsMap, setPostTags } from "./post-tags";
 export {
   refreshCategoryPostCount,

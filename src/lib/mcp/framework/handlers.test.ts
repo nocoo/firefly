@@ -3,7 +3,7 @@
 // Uses mock EntityConfig with no domain dependencies.
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { createCrudHandlers } from "./handlers";
 import { createMockContext, parseToolResult, expectError } from "./test-utils";
 import type { Db } from "@/lib/db";

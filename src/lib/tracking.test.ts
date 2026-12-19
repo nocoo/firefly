@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 
 // Hoist mock functions so they're available in vi.mock factory
 const { mockRecordPageView, mockFirstOrNull } = vi.hoisted(() => ({

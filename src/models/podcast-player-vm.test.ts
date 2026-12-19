@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { fixtureEp03Published } from "@/lib/hisfm/fixtures";
 import {
   buildPodcastPlayerViewModel,
@@ -42,9 +42,9 @@ describe("podcast-player-vm", () => {
       episodePageUrl: card.page_url,
       title: card.title,
       audio: {
-        audioUrl: card.audio?.url,
+        audioUrl: card.audio!.url,
         mime: "audio/mpeg",
-        durationSeconds: card.duration,
+        durationSeconds: card.duration!,
         durationLabel: formatPlaybackTime(card.duration!),
       },
     });

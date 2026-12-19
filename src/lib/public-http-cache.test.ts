@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   PUBLIC_CONTENT_CACHE_CONTROL,
   cacheControlForPublicApiGet,

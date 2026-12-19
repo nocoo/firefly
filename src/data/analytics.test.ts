@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import type { Db } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
 import {
@@ -633,7 +633,7 @@ describe("getAiBotDetail", () => {
   it("maps non-empty bot results and daily data", async () => {
     const meta = { changes: 0, duration: 1 };
     let callIndex = 0;
-    vi.mocked(db.query).mockImplementation(async () => {
+    vi.mocked(db.query).mockImplementation((async () => {
       callIndex++;
       // Call 1: bots
       if (callIndex === 1) return { results: [{ bot_name: "GPTBot", count: 10 }], meta };
@@ -641,7 +641,7 @@ describe("getAiBotDetail", () => {
       if (callIndex === 2) return { results: [{ path: "/blog/test", views: 5 }], meta };
       // Call 3: dailyByBotRaw
       return { results: [{ date: "2026-03-20", bot_name: "GPTBot", count: 10 }], meta };
-    });
+    }) as typeof db.query);
     vi.mocked(db.firstOrNull).mockResolvedValue(null);
 
     const result = await getAiBotDetail(db, 30);
@@ -674,7 +674,7 @@ describe("getOtherBotDetail", () => {
   it("maps non-empty results for all bot sub-categories", async () => {
     const meta = { changes: 0, duration: 1 };
     let callIndex = 0;
-    vi.mocked(db.query).mockImplementation(async () => {
+    vi.mocked(db.query).mockImplementation((async () => {
       callIndex++;
       if (callIndex === 1) return { results: [{ category: "social", count: 5 }], meta };
       if (callIndex === 2) return { results: [{ bot_name: "Twitterbot", count: 3 }], meta };
@@ -683,7 +683,7 @@ describe("getOtherBotDetail", () => {
         results: [{ bot_name: "Mystery", user_agent: "Mozilla/5.0", count: 1 }],
         meta,
       };
-    });
+    }) as typeof db.query);
 
     const result = await getOtherBotDetail(db, 30);
 

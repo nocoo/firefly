@@ -36,7 +36,7 @@ describe("DELETE /api/admin/comments/[id]", () => {
     // If the GET returns 200 but has no `commentsEnabled` field the
     // fresh-DB default (false) is a safe recovery target.
     const settingsBefore = await (await fetch(`${BASE}/api/settings`)).json();
-    const previouslyEnabled: boolean = !!settingsBefore.commentsEnabled;
+    const previouslyEnabled = !!settingsBefore.commentsEnabled;
     const slug = `e2e-admin-comment-delete-${Date.now()}`;
 
     try {

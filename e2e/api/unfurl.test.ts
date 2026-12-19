@@ -10,7 +10,7 @@
  * If the server cannot reach example.com, the test is marked as
  * `skip` so CI reports surface the gap (not silently passing).
  */
-import { it, expect, describe } from "vitest";
+import { it, expect, describe } from "bun:test";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17028";
 
@@ -110,7 +110,7 @@ describe("POST /api/unfurl", () => {
         return;
       }
       // Any other non-200 (400, 403, 500, …) is unexpected → fail loudly
-      expect.fail(`Expected 200 but got ${res.status}: ${JSON.stringify(body)}`);
+      expect.unreachable(`Expected 200 but got ${res.status}: ${JSON.stringify(body)}`);
     }
 
     const body = await res.json();

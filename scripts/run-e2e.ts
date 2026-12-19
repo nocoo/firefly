@@ -486,18 +486,42 @@ async function main() {
   // tests because L2 deletes posts that L3 is about to read. Keep sequential.
   if (!browserOnly) {
     console.log("\n▸ Running API E2E tests (L2)...\n");
-    const apiTest = spawn([BUN, "run", "vitest", "run", "--config", "e2e/vitest.config.ts"], {
+    const serialFiles = [
+      "e2e/api/backup.test.ts",
+      "e2e/api/backup-pull.test.ts",
+      "e2e/api/settings.test.ts",
+      "e2e/api/settings-ai.test.ts",
+      "e2e/api/auth.test.ts",
+      "e2e/api/unfurl-enhance.test.ts",
+      "e2e/api/admin-comments.test.ts",
+    ];
+    const serialSet = new Set(serialFiles);
+    const parallelFiles = [...new Bun.Glob("e2e/api/**/*.test.ts").scanSync(".")]
+      .sort()
+      .filter((file) => !serialSet.has(file));
+
+    const apiParallel = spawn(
+      [BUN, "test", "--timeout", "30000", "--parallel", "8", ...parallelFiles],
+      {
+        cwd: process.cwd(),
+        env: { ...env, E2E_BASE_URL: `http://localhost:${apiPort}` },
+        stdout: "inherit",
+        stderr: "inherit",
+      },
+    );
+    if ((await apiParallel.exited) !== 0) exitCode = 1;
+
+    const apiSerial = spawn([BUN, "test", "--timeout", "30000", ...serialFiles], {
       cwd: process.cwd(),
       env: { ...env, E2E_BASE_URL: `http://localhost:${apiPort}` },
       stdout: "inherit",
       stderr: "inherit",
     });
-    const apiResult = await apiTest.exited;
-    if (apiResult !== 0) exitCode = 1;
+    if ((await apiSerial.exited) !== 0) exitCode = 1;
 
     // Cache proofs mutate the DB outside app hooks. Run after other mutations
     // so an unrelated suite cannot invalidate a deliberately warmed entry.
-    const cacheTest = spawn([BUN, "run", "vitest", "run", "--config", "e2e/cache.config.ts"], {
+    const cacheTest = spawn([BUN, "test", "--timeout", "30000", "e2e/cache"], {
       cwd: process.cwd(),
       env: { ...env, E2E_BASE_URL: `http://localhost:${apiPort}` },
       stdout: "inherit",

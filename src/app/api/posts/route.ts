@@ -93,8 +93,7 @@ export async function POST(request: NextRequest) {
       referenceUrl: (body.referenceUrl ?? body.reference_url) as string | undefined,
       referenceTitle: (body.referenceTitle ?? body.reference_title) as string | undefined,
       referenceDescription: (body.referenceDescription ?? body.reference_description) as
-        | string
-        | undefined,
+        string | undefined,
       referenceImage: (body.referenceImage ?? body.reference_image) as string | undefined,
       podcastUrl,
       tagIds: (body.tagIds ?? body.tag_ids) as string[] | undefined,

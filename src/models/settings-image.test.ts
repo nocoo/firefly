@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { uploadSettingsImage } from "./settings-image";
 import { MAX_FILE_SIZE } from "@/lib/r2";
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "bun:test";
 import {
   createDb,
   getDb,
@@ -195,7 +195,7 @@ describe("db.query", () => {
 
     try {
       await db.query("PRAGMA table_info(posts)");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(DbError);
       expect((err as DbError).cause).toBe(original);
@@ -245,7 +245,7 @@ describe("db.query", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
     try {
       await db.query("PRAGMA table_info(posts)");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(DbError);
       expect((err as DbError).kind).toBe("network");
@@ -257,7 +257,7 @@ describe("db.query", () => {
     vi.stubGlobal("fetch", mockFetch(503, { error: "unavailable" }));
     try {
       await db.query("SELECT 1");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(DbError);
       expect((err as DbError).kind).toBe("http");
@@ -327,7 +327,7 @@ describe("db.query", () => {
 
     try {
       await db.query("WITH x AS (SELECT 1) SELECT * FROM x");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(DbError);
       expect((err as DbError).kind).toBe("network");
@@ -351,7 +351,7 @@ describe("db.query", () => {
 
     try {
       await db.query("SELECT 1");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(DbError);
       expect((err as DbError).kind).toBe("http");

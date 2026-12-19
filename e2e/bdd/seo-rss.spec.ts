@@ -57,11 +57,9 @@ test.describe("SEO, RSS & image optimization smoke", () => {
       .map((b) => JSON.parse(b) as Record<string, unknown>)
       .filter((d) => typeof d === "object" && d !== null);
     const website = parsed.find((d) => d["@type"] === "WebSite") as
-      | { url?: string; author?: { "@id"?: string; sameAs?: string[] } }
-      | undefined;
+      { url?: string; author?: { "@id"?: string; sameAs?: string[] } } | undefined;
     const collectionPage = parsed.find((d) => d["@type"] === "CollectionPage") as
-      | { url?: string }
-      | undefined;
+      { url?: string } | undefined;
 
     expect(website?.url).toBe(canonical);
     expect(collectionPage?.url).toBe(canonical);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { e2eBddTestImageUrl } from "./e2e-bdd-image";
 
 describe("e2eBddTestImageUrl", () => {

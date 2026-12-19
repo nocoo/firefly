@@ -27,7 +27,7 @@
  * 30 s hook timeout.
  *
  * This module intentionally lives under src/lib so it participates in the
- * main vitest suite (e2e/** is Playwright-only). The Playwright fixtures
+ * main bun test suite (e2e/** is Playwright-only). The Playwright fixtures
  * re-export it from e2e/bdd/fixtures.ts.
  */
 
@@ -189,6 +189,7 @@ export async function seedPostIdempotent(
         `Failed to seed post before deadline (${SEED_TOTAL_DEADLINE_MS}ms) after ${attemptsRun} attempts: ${
           lastDetail || "no attempt completed"
         }`,
+        { cause: err },
       );
     }
     throw err;

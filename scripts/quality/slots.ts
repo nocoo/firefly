@@ -1,5 +1,5 @@
 /**
- * System0 slot definitions for the local gates (`.husky/pre-commit`, `.husky/pre-push`).
+ * System0 slot definitions for the local gates (`.githooks/pre-commit`, `.githooks/pre-push`).
  *
  * Slot semantics live in the system0-quality skill (v1.3.0); CI wiring lives in
  * `.github/workflows/quality-slots.yml`. Keep the ids, names and stages here in
@@ -51,15 +51,18 @@ export const SLOTS: SlotDefinition[] = [
     id: "S1",
     name: "S1: Types",
     stages: ["pre-commit", "pre-push"],
-    target: "src/ + worker/src/ TypeScript (next typegen, cf workers types, tsc --noEmit x2 lanes)",
+    target: "src/ + worker/src/ TypeScript (next typegen, cf workers types, bun check x2 lanes)",
     steps: [{ label: "typecheck", command: "bun run typecheck", timeoutMs: 3 * MIN }],
   },
   {
     id: "S2",
     name: "S2: Lint",
     stages: ["pre-commit", "pre-push"],
-    target: "Biome check-only (0 error / 0 warning) + oxc AST gates",
-    steps: [{ label: "lint", command: "bun run lint", timeoutMs: 2 * MIN }],
+    target: "bun fmt --check + bun lint (0 error / 0 warning)",
+    steps: [
+      { label: "format", command: "bun fmt --check --no-script", timeoutMs: 2 * MIN },
+      { label: "lint", command: "bun lint --no-script --max-warnings=0", timeoutMs: 2 * MIN },
+    ],
   },
   {
     id: "S3",
@@ -94,19 +97,19 @@ export const SLOTS: SlotDefinition[] = [
     id: "L1",
     name: "L1: Unit",
     stages: ["pre-commit", "pre-push"],
-    target: "root Vitest (src/, scripts/) + worker Vitest, coverage >= 90/90/90/85",
+    target: "root bun test (src/, scripts/) + worker bun test, LCOV aggregate >= 90/90",
     steps: [
       {
         label: "root coverage",
         command: "bun run test:coverage",
         timeoutMs: 3 * MIN,
-        expect: { pattern: /Tests\s+(\d+)\s+passed/, label: "passed tests", min: 1 },
+        expect: { pattern: /(\d+)\s+pass\b/, label: "passed tests", min: 1 },
       },
       {
         label: "worker coverage",
         command: "bun run test:worker:coverage",
         timeoutMs: 2 * MIN,
-        expect: { pattern: /Tests\s+(\d+)\s+passed/, label: "passed tests", min: 1 },
+        expect: { pattern: /(\d+)\s+pass\b/, label: "passed tests", min: 1 },
       },
     ],
   },
@@ -141,7 +144,7 @@ export const SLOTS: SlotDefinition[] = [
         label: "api e2e",
         command: "bun run test:e2e:api",
         timeoutMs: 5 * MIN,
-        expect: { pattern: /Test Files\s+(\d+) passed/, label: "passed test files", min: 1 },
+        expect: { pattern: /(\d+)\s+pass\b/, label: "passed tests", min: 1 },
       },
     ],
   },
@@ -167,7 +170,7 @@ export const NOT_APPLICABLE: { id: string; name: string; reason: string }[] = [
     id: "L2",
     name: "L2: Runtime",
     reason:
-      "worker/test runs in Node with a mocked D1 binding (L1 evidence); no workerd / vitest-pool-workers runtime suite exists",
+      "worker/test runs in Bun with a mocked D1 binding (L1 evidence); no workerd runtime suite exists",
   },
 ];
 

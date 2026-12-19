@@ -1395,7 +1395,7 @@
     }
     .site-header-nav-drawer .journal-surfaces a:not([aria-current])::after {
       content: "↗";
-      /* biome-ignore lint/suspicious/noDuplicateProperties: Fallback before CSS generated-content alt text. */
+      /* Fallback before CSS generated-content alt text. */
       content: "↗" / "";
       font: 0.75rem / 1 var(--ff-sans);
       color: var(--blog-muted);

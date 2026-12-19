@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { completePostDays, halfHours } from "./d1-usage-monitor";
 
 describe("D1 monitor accounting", () => {

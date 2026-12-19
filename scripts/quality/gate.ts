@@ -75,7 +75,7 @@ const wantsG1 =
   (!only || only.split(",").includes("G1"));
 if (stage === "pre-push" && wantsG1 && !g1Range) {
   console.error(
-    "gate: pre-push secret scanning requires --g1-range=<remote-sha>..<local-sha>; run .husky/pre-push",
+    "gate: pre-push secret scanning requires --g1-range=<remote-sha>..<local-sha>; run .githooks/pre-push",
   );
   process.exit(2);
 }

@@ -2,7 +2,7 @@
 // Tag Entity — Integration Tests
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "bun:test";
 import type { Tag } from "@/models/types";
 import { createCrudHandlers } from "../framework/handlers";
 import {

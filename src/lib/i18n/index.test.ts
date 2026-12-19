@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { t, zhCN, type TranslationKey } from "./index";
 
 describe("i18n dictionary (zh-CN)", () => {

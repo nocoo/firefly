@@ -3,7 +3,7 @@
 // Verifies that registerEntityTools correctly registers tools on McpServer.
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "bun:test";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { registerEntityTools } from "./register";

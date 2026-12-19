@@ -22,13 +22,13 @@
       "@/*": ["./src/*"]
     },
     "allowJs": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "types": ["bun", "node", "react", "react-dom"]
   },
   "include": [
     "src",
     "scripts/wechat-draft.ts",
     "scripts/wechat-draft.test.ts",
-    "vitest.config.ts",
     "next-env.d.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"

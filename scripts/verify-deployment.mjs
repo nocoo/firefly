@@ -52,7 +52,7 @@ async function fetchResponse(fetchImpl, url) {
   try {
     return await fetchImpl(url, { signal: AbortSignal.timeout(10_000), redirect: "error" });
   } catch (error) {
-    throw new Error(`request to ${url.pathname} failed: ${error.message}`);
+    throw new Error(`request to ${url.pathname} failed: ${error.message}`, { cause: error });
   }
 }
 

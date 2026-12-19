@@ -2,7 +2,7 @@
 // MCP Framework Test Utilities — Unit Tests
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { parseToolResult, expectError } from "./test-utils";
 

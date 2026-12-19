@@ -2,7 +2,7 @@
 // Post entity input/output types (D5: camelCase)
 // ---------------------------------------------------------------------------
 
-import type { PostStatus } from "@/models/types";
+import type { PostStatus, PostWithAgent } from "@/models/types";
 
 export interface CreatePostInput {
   title: string;
@@ -58,7 +58,7 @@ export interface ListPostsOptions {
 }
 
 export interface ListPostsResult {
-  posts: import("@/models/types").PostWithAgent[];
+  posts: PostWithAgent[];
   total: number;
 }
 
@@ -105,7 +105,7 @@ export interface SearchPostsOptions {
 }
 
 export interface SearchResult {
-  posts: import("@/models/types").PostWithAgent[];
+  posts: PostWithAgent[];
   snippets: Record<string, string>;
   total: number;
   page: number;

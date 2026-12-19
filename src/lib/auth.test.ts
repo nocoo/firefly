@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, vi, beforeEach } from "bun:test";
 import { isEmailAllowed, isE2EMode } from "./auth-utils";
 
 describe("isEmailAllowed", () => {

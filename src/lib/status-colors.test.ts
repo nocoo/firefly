@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { STATUS_COLORS } from "./status-colors";
 
 describe("STATUS_COLORS", () => {

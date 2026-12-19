@@ -87,10 +87,10 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
 
   // Initial load & period change only. Tab switches go through handleTabChange
   // so cached tabs are not re-fetched and uncached tabs are not double-fetched.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: activeTab is owned by handleTabChange
   useEffect(() => {
     fetchSummary(days);
     fetchSourceDetail(activeTab, days);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeTab is owned by handleTabChange
   }, [days, fetchSummary, fetchSourceDetail]);
 
   // Tab switch handler

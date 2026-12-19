@@ -5,7 +5,7 @@
  * body text extraction, and GitHub README image extraction.
  */
 
-import { describe, expect, it, vi, beforeEach, afterAll } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterAll } from "bun:test";
 import {
   validateUrl,
   resolveAndValidateHostname,
@@ -102,6 +102,10 @@ describe("validateUrl", () => {
     }
   });
 });
+
+const mockFetchFn = (...args: Parameters<typeof vi.fn>) =>
+  Object.assign(vi.fn(...args), { preconnect: () => {} }) as unknown as typeof fetch &
+    ReturnType<typeof vi.fn>;
 
 // ---------------------------------------------------------------------------
 // resolveAndValidateHostname — DNS rebinding protection
@@ -214,7 +218,13 @@ describe("resolveAndValidateHostname", () => {
     vi.useFakeTimers();
 
     // Mock DNS lookup to never resolve (simulates slow/hanging DNS)
-    mockedLookup.mockImplementation(() => new Promise(() => {}));
+    mockedLookup.mockImplementation(
+      (() => new Promise(() => {})) as unknown as typeof mockedLookup extends {
+        mockImplementation: (fn: infer F) => unknown;
+      }
+        ? F
+        : never,
+    );
 
     // Start the promise and immediately attach error handler to prevent unhandled rejection
     let caughtError: unknown = null;
@@ -429,7 +439,7 @@ describe("fetchHtml", () => {
       }),
       ...response,
     } as Response;
-    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse);
+    globalThis.fetch = mockFetchFn().mockResolvedValue(mockResponse);
   }
 
   it("returns HTML content for successful fetch", async () => {
@@ -457,7 +467,7 @@ describe("fetchHtml", () => {
     });
     try {
       await fetchHtml("https://example.com");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(UnfurlError);
       expect((err as UnfurlError).message).toContain("none");
@@ -467,7 +477,7 @@ describe("fetchHtml", () => {
   it("aborts and wraps timeout when fetch exceeds the 10s budget", async () => {
     vi.useFakeTimers();
     try {
-      globalThis.fetch = vi.fn((_, init?: RequestInit) => {
+      globalThis.fetch = mockFetchFn((_, init?: RequestInit) => {
         return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => {
             reject(new DOMException("aborted", "AbortError"));
@@ -495,10 +505,10 @@ describe("fetchHtml", () => {
   it("re-throws UnfurlError directly from fetch catch", async () => {
     // Simulate validateUrl throwing UnfurlError inside the loop
     // by having fetch throw an UnfurlError (not a generic Error)
-    globalThis.fetch = vi.fn().mockRejectedValue(new UnfurlError("SSRF blocked", 400));
+    globalThis.fetch = mockFetchFn().mockRejectedValue(new UnfurlError("SSRF blocked", 400));
     try {
       await fetchHtml("https://example.com");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(UnfurlError);
       expect((err as UnfurlError).message).toBe("SSRF blocked");
@@ -507,10 +517,10 @@ describe("fetchHtml", () => {
   });
 
   it("wraps non-Error throw in fetch catch", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValue("string error");
+    globalThis.fetch = mockFetchFn().mockRejectedValue("string error");
     try {
       await fetchHtml("https://example.com");
-      expect.fail("should have thrown");
+      expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(UnfurlError);
       expect((err as UnfurlError).message).toContain("Unknown fetch error");
@@ -519,7 +529,7 @@ describe("fetchHtml", () => {
 
   it("follows redirects and validates each hop", async () => {
     let callCount = 0;
-    globalThis.fetch = vi.fn().mockImplementation(() => {
+    globalThis.fetch = mockFetchFn().mockImplementation(() => {
       callCount++;
       if (callCount === 1) {
         return Promise.resolve({
@@ -548,7 +558,7 @@ describe("fetchHtml", () => {
   });
 
   it("rejects redirects to private network", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: false,
       status: 301,
       headers: new Headers({ location: "http://127.0.0.1/admin" }),
@@ -572,14 +582,14 @@ describe("fetchHtml", () => {
   });
 
   it("throws UnfurlError when fetch throws", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Connection refused"));
+    globalThis.fetch = mockFetchFn().mockRejectedValue(new Error("Connection refused"));
     await expect(fetchHtml("https://example.com")).rejects.toThrow("Failed to fetch URL");
   });
 
   it("truncates response body exceeding 2MB", async () => {
     // Create a response body larger than 2MB
     const chunk = new Uint8Array(1024 * 1024); // 1MB of zeros
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -600,7 +610,7 @@ describe("fetchHtml", () => {
   });
 
   it("throws on too many redirects", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: false,
       status: 302,
       headers: new Headers({ location: "https://example.com/loop" }),
@@ -611,7 +621,7 @@ describe("fetchHtml", () => {
   });
 
   it("handles empty response body", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -648,7 +658,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("extracts first image from README.md", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       text: () => Promise.resolve("# Project\n\n![Screenshot](./docs/screenshot.png)\n\nSome text"),
     } as unknown as Response);
@@ -658,7 +668,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("returns absolute image URL as-is", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       text: () => Promise.resolve("![](https://cdn.example.com/banner.png)"),
     } as unknown as Response);
@@ -669,7 +679,7 @@ describe("fetchGitHubReadmeImage", () => {
 
   it("tries master branch when main branch 404s", async () => {
     let callCount = 0;
-    globalThis.fetch = vi.fn().mockImplementation(() => {
+    globalThis.fetch = mockFetchFn().mockImplementation(() => {
       callCount++;
       if (callCount === 1) {
         return Promise.resolve({ ok: false, status: 404 } as Response);
@@ -686,7 +696,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("returns null when README has no images", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       text: () => Promise.resolve("# Project\n\nNo images here."),
     } as unknown as Response);
@@ -696,7 +706,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("returns null when both branches fail", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: false,
       status: 404,
     } as Response);
@@ -706,7 +716,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("strips .git suffix from repo name", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       text: () => Promise.resolve("![](./img.png)"),
     } as unknown as Response);
@@ -719,7 +729,7 @@ describe("fetchGitHubReadmeImage", () => {
     vi.useFakeTimers();
     try {
       // Mock fetch to never resolve, but reject when the abort signal fires.
-      globalThis.fetch = vi.fn((_, init?: RequestInit) => {
+      globalThis.fetch = mockFetchFn((_, init?: RequestInit) => {
         return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => {
             reject(new DOMException("aborted", "AbortError"));
@@ -737,7 +747,7 @@ describe("fetchGitHubReadmeImage", () => {
   });
 
   it("returns null when fetch throws an error", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
+    globalThis.fetch = mockFetchFn().mockRejectedValue(new Error("Network error"));
 
     const result = await fetchGitHubReadmeImage("https://github.com/owner/repo");
     expect(result).toBeNull();
@@ -772,7 +782,7 @@ describe("unfurlUrl", () => {
       <body><p>Page body content.</p></body>
       </html>
     `;
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -801,7 +811,7 @@ describe("unfurlUrl", () => {
 
   it("skips GitHub README image when ogImage is present", async () => {
     const html = `<meta property="og:image" content="https://example.com/og.jpg">`;
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -822,7 +832,7 @@ describe("unfurlUrl", () => {
   it("fetches GitHub README image when no ogImage for GitHub URL", async () => {
     const html = `<html><head><title>My Repo</title></head><body>Repo page</body></html>`;
     let callCount = 0;
-    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+    globalThis.fetch = mockFetchFn().mockImplementation((url: string) => {
       callCount++;
       // First call: fetchHtml for the GitHub page
       if (callCount === 1) {
@@ -857,7 +867,7 @@ describe("unfurlUrl", () => {
 
   it("resolves relative og:image to absolute URL", async () => {
     const html = `<meta property="og:image" content="/images/og.jpg">`;
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -875,7 +885,7 @@ describe("unfurlUrl", () => {
 
   it("resolves protocol-relative og:image", async () => {
     const html = `<meta property="og:image" content="//cdn.example.com/img.jpg">`;
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),
@@ -893,7 +903,7 @@ describe("unfurlUrl", () => {
 
   it("keeps absolute og:image unchanged", async () => {
     const html = `<meta property="og:image" content="https://cdn.example.com/og.jpg">`;
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = mockFetchFn().mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html" }),

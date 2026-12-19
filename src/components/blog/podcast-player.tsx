@@ -61,7 +61,7 @@ function PlaybackControls({ audio }: { audio: PodcastAudioViewModel }) {
 
   return (
     <>
-      {/* biome-ignore lint/a11y/useMediaCaption: captions not in card API v1 */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- captions not in card API v1 */}
       <audio
         ref={audioRef}
         preload="none"

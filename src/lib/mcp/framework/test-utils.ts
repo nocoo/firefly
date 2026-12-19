@@ -2,7 +2,7 @@
 // Entity-Driven MCP Framework — Shared Test Utilities
 // ---------------------------------------------------------------------------
 
-import { vi, type Mocked } from "vitest";
+import { vi, type Mocked } from "bun:test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DataLayer, ToolContext } from "./types";
 import { createMockDb } from "@/data/core/test-utils";
@@ -49,4 +49,4 @@ export function expectError(result: CallToolResult, substring?: string): void {
 }
 
 // Re-export expect for use in expectError without extra imports
-import { expect } from "vitest";
+import { expect } from "bun:test";

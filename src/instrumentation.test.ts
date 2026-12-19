@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "bun:test";
 
 // The module keeps process-wide singleton state (history buffer, interval
 // handle). Reset modules between tests so each scenario sees a clean start.

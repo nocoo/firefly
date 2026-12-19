@@ -1,8 +1,9 @@
 #!/usr/bin/env sh
 
 # === System0 gate: pre-commit ===
-# Gates the Git index snapshot (not the working tree) with S1, S2, L1, G1 and —
-# when workflows are staged — S3. See scripts/quality/slots.ts for the slot map.
+# Formats & lints staged files, then gates the exported Git index snapshot
+# with S1, S2, L1, G1 and — when workflows are staged — S3.
+# See scripts/quality/slots.ts for the slot map.
 set -e
 command -v git >/dev/null 2>&1 || {
 	echo "pre-commit: git is required" >&2
@@ -29,16 +30,23 @@ trap "exit 143" TERM
 trap "exit 129" HUP
 
 repo=$(git rev-parse --show-toplevel)
-GATE_STAGED_FILES=$(git diff --cached --name-only)
-export GATE_STAGED_FILES
-
-snapshot=$(mktemp -d "${TMPDIR:-/tmp}"/firefly-index-XXXXXX)
-git checkout-index --all --prefix="$snapshot/"
-
 if [ ! -d "$repo/node_modules" ]; then
 	echo "pre-commit: node_modules is required — run bun install" >&2
 	exit 1
 fi
+
+# Format & lint staged files fast before snapshotting the index.
+if [ -n "$(git diff --cached --name-only --diff-filter=ACMR)" ]; then
+	bun fmt --staged --no-script
+	bun lint --staged --no-script --max-warnings=0
+fi
+
+GATE_STAGED_FILES=$(git diff --cached --name-only)
+export GATE_STAGED_FILES
+
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}"/firefly-index-XXXXXX)
+git checkout-index --all --force --prefix="$snapshot/"
+
 if [ ! -f "$snapshot/package.json" ] || [ ! -f "$snapshot/bun.lock" ]; then
 	echo "pre-commit: index must contain package.json and bun.lock" >&2
 	exit 1
@@ -79,7 +87,7 @@ if [ -d "$repo/worker/node_modules" ]; then
 	ln -s "$repo/worker/node_modules/.bin" "$snapshot/worker/node_modules/.bin"
 fi
 
-mkdir -p "$snapshot/node_modules/.vite" "$snapshot/node_modules/.vitest" "$snapshot/.cache"
+mkdir -p "$snapshot/node_modules/.vite" "$snapshot/.cache"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 export XDG_CACHE_HOME="$snapshot/.cache"
@@ -91,7 +99,7 @@ PATH="$snapshot/node_modules/.bin:$PATH"
 cd "$snapshot"
 
 if ! grep -Fq -- '--coverage' package.json; then
-	echo "pre-commit: test:coverage must invoke vitest with --coverage" >&2
+	echo "pre-commit: test:coverage must invoke bun test with --coverage" >&2
 	exit 1
 fi
 

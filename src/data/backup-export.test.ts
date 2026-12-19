@@ -1,5 +1,5 @@
 import { gunzipSync } from "node:zlib";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import type { Db, DbQueryResult } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
 import type { Post, Human, Category, Tag, Comment, Attachment, Redirect } from "@/models/types";

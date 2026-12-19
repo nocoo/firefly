@@ -16,7 +16,7 @@ command -v bun >/dev/null 2>&1 || {
 }
 
 repo=$(git rev-parse --show-toplevel)
-tmp_root=$(mktemp -d "${TMPDIR:-/tmp}/firefly-push-XXXXXX")
+tmp_root=$(mktemp -d "${TMPDIR:-/tmp}"/firefly-push-XXXXXX")
 worktrees="$tmp_root/worktrees"
 mkdir -p "$worktrees"
 

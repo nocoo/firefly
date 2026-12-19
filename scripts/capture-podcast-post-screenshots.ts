@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 
 const OUT = join(import.meta.dir, "..", "docs", "images", "podcast-card");
 const BASE = process.env.SCREENSHOT_BASE ?? "http://localhost:7028";
@@ -14,7 +14,7 @@ const EPISODE = process.env.SCREENSHOT_EPISODE ?? "ep03";
 
 mkdirSync(OUT, { recursive: true });
 
-async function shot(page: import("playwright").Page, dark: boolean, mobile: boolean) {
+async function shot(page: Page, dark: boolean, mobile: boolean) {
   const width = mobile ? 390 : 1280;
   await page.setViewportSize({ width, height: mobile ? 844 : 900 });
   await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });

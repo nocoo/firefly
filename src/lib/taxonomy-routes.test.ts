@@ -3,12 +3,12 @@
 // Covers GET / PUT / DELETE + handleError with DbError and generic errors
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { NextRequest } from "next/server";
 import { createTaxonomySlugHandlers } from "./taxonomy-routes";
 import type { TaxonomySlugRouteConfig } from "./taxonomy-routes";
 import type { Db } from "@/lib/db";
-import type { Mock } from "vitest";
+import type { Mock } from "bun:test";
 
 // ---------------------------------------------------------------------------
 // Mock getDb to return a mock db instance

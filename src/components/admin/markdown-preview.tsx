@@ -346,7 +346,7 @@ export function MarkdownPreview({
                 } ${deviceMode === "mobile" ? "!min-h-[640px] px-4 py-5" : ""}`}
               >
                 <div
-                  // biome-ignore lint/security/noDangerouslySetInnerHtml: WeChat preview HTML rendered from local markdown source
+                  // eslint-disable-next-line react/no-danger -- WeChat preview HTML rendered from local markdown source
                   dangerouslySetInnerHTML={{ __html: wechatPreviewHtml }}
                 />
               </div>

@@ -63,14 +63,10 @@ export function emptyDataGate(count: number, what: string): EmptyDataGate {
 
 // ---------------------------------------------------------------------------
 // Idempotent seed helper (STU-2495) — logic lives in src/lib/e2e-seed.ts so
-// it participates in the main vitest suite. Re-exported here so specs stay
+// it participates in the main unit test suite. Re-exported here so specs stay
 // on the fixtures import surface.
 // ---------------------------------------------------------------------------
 
-export {
-  seedPostIdempotent,
-  type SeedPostBody,
-  type SeedDeps,
-} from "../../src/lib/e2e-seed";
+export { seedPostIdempotent, type SeedPostBody, type SeedDeps } from "../../src/lib/e2e-seed";
 
 export { base as test, expect };

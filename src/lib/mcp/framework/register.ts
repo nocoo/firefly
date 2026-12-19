@@ -10,7 +10,7 @@
 // callbacks to `any` where needed — the Zod schema validates inputs at
 // runtime, and the handler functions have their own typed parameters.
 
-// biome-ignore-all lint/suspicious/noExplicitAny: Zod v4 ShapeOutput + exactOptionalPropertyTypes forces tool callback casts; schemas validate at runtime
+/* eslint-disable @typescript-eslint/no-explicit-any -- Zod v4 ShapeOutput + exactOptionalPropertyTypes forces tool callback casts; schemas validate at runtime */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";

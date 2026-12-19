@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "bun:test";
 import {
   seedPostIdempotent,
   SEED_TOTAL_DEADLINE_MS,
@@ -30,7 +30,7 @@ function depsWithFetch(fetchImpl: SeedDeps["fetch"]): SeedDeps {
   };
 }
 
-/** Advance vitest's fake timers by `ms` while giving microtasks a chance to
+/** Advance fake timers by `ms` while giving microtasks a chance to
  *  drain between ticks. Returns after `ms` virtual time has passed. */
 async function advanceFake(ms: number): Promise<void> {
   // Small step size so per-attempt work (POST resolve → decide → GET →

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { load } from "cheerio/slim";
 import { renderMarkdown } from "../models/markdown";
 import { inlineWeChatHtml } from "./wechat/formatter";

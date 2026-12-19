@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 
 // ---------------------------------------------------------------------------
 // Mock dependencies — all vi.mock factories must be self-contained

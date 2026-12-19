@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { createMockDb, createMockPostWithAgent } from "./core/test-utils";
 import { invalidatePublicContent } from "./core/public-cache";
 
@@ -132,9 +132,9 @@ describe("public content reads", () => {
     const db = createMockDb();
     vi.mocked(rawCategories.listCategories).mockResolvedValue([{ id: "c", slug: "cat" }] as never);
     vi.mocked(rawTags.listTags).mockResolvedValue([{ id: "t", slug: "tag" }] as never);
-    expect(await content.getCategoryBySlug(db, "cat")).toEqual({ id: "c", slug: "cat" });
+    expect(await content.getCategoryBySlug(db, "cat")).toEqual({ id: "c", slug: "cat" } as never);
     expect(await content.getCategoryBySlug(db, "missing")).toBeNull();
-    expect(await content.getTagBySlug(db, "tag")).toEqual({ id: "t", slug: "tag" });
+    expect(await content.getTagBySlug(db, "tag")).toEqual({ id: "t", slug: "tag" } as never);
     expect(await content.getTagBySlug(db, "missing")).toBeNull();
     expect(rawCategories.listCategories).toHaveBeenCalledWith(db, false);
     expect(rawTags.listTags).toHaveBeenCalledWith(db, false);
@@ -165,13 +165,15 @@ describe("public content reads", () => {
       { id: "comment", content: "Hello", author_email: "private@example.com" },
     ] as never);
     expect(await content.listCommentsByPost(db, "post")).toEqual([
-      { id: "comment", content: "Hello", author_email: null },
+      { id: "comment", content: "Hello", author_email: null } as never,
     ]);
     vi.mocked(db.query).mockResolvedValue({
       results: [{ slug: "post" }],
       meta: { changes: 0, duration: 0 },
     });
-    expect(await content.listSitemapPosts(db)).toEqual({ posts: [{ slug: "post" }] });
+    expect(await content.listSitemapPosts(db)).toEqual({
+      posts: [{ slug: "post" } as never],
+    });
     const sql = vi.mocked(db.query).mock.calls[0][0];
     expect(sql).toContain("status = 'published'");
     expect(sql).not.toContain("content");

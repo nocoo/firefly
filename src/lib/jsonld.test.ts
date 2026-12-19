@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { websiteJsonLd, blogPostingJsonLd, breadcrumbJsonLd, collectionPageJsonLd } from "./jsonld";
 import { SITE_URL, PERSON_ENTITY_ID, type SiteIdentity } from "./seo";
 import type { PostWithCategory } from "@/models/types";

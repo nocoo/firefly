@@ -1,5 +1,5 @@
 import { load } from "cheerio/slim";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { absoluteWebsiteImageUrl, formatWebsiteHtml } from "./formatter";
 
 const BASE_URL = "https://lizheng.blog/2026/10/example-post";

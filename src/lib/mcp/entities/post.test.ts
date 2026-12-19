@@ -3,7 +3,7 @@
 // Covers hooks, projection, extra tools, and all CRUD paths.
 // ---------------------------------------------------------------------------
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import type { Post, PostWithAgent, Tag } from "@/models/types";
 import { createCrudHandlers } from "../framework/handlers";
 import { createMockContext, parseToolResult, expectError } from "../framework/test-utils";

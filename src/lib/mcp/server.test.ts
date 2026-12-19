@@ -7,7 +7,7 @@
 // Data layer functions are mocked to return valid entities for known
 // IDs/slugs, so we can distinguish success from error paths.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import type { Db } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
 import { createMcpServer, type McpServerContext } from "./server";
@@ -393,8 +393,7 @@ describe("createMcpServer", () => {
     // update_post has id and slug as optional identifiers
     const updatePost = tools.find((t) => t.name === "update_post");
     const updatePostProps = updatePost?.inputSchema.properties as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     expect(updatePostProps).toHaveProperty("id");
     expect(updatePostProps).toHaveProperty("slug");
 

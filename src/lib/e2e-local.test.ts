@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { isLocalE2EMode, resolveLocalR2Path } from "./e2e-local";
 
 const E2E_VARS = ["E2E_R2_LOCAL_DIR", "E2E_SKIP_AUTH", "E2E_TEST_RUNNER"];

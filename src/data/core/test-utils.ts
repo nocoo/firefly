@@ -2,7 +2,7 @@
 // Shared test utilities for the entity data layer
 // ---------------------------------------------------------------------------
 
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import type { Db } from "@/lib/db";
 import type { Post, PostWithCategory, PostWithAgent } from "@/models/types";
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "bun:test";
 
 // Mock r2-client before importing logo
 vi.mock("./r2-client", () => ({

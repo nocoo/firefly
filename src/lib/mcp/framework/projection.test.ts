@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { projectFields } from "./projection";
 import type { ProjectionConfig } from "./types";
 

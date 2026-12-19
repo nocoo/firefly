@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Human } from "@/models/types";
 import { findPublicProfile, hashNormalizedEmail, parseProfileQuery } from "./human-profile";
 

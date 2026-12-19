@@ -3,25 +3,24 @@
   "version": "2.19.19",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "cf dev --mode dev -- --host 127.0.0.1 --port 8787 --strictPort",
     "build": "cf build",
     "deploy": "cf deploy --prebuilt",
     "deploy:check": "cf deploy --prebuilt --dry-run",
     "cf:typegen": "cf workers types",
-    "typecheck": "cf workers types && tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "typecheck": "cf workers types && bun check --no-script",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0",
     "@cloudflare/workers-types": "5.20261007.1",
-    "@vitest/coverage-v8": "5.1.2",
+    "@types/bun": "1.5.0",
     "cf": "1.0.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vite": "8.4.1"
   },
   "overrides": {
     "postcss": "8.5.29",

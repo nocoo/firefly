@@ -139,7 +139,7 @@ async function handleLive(env: Env): Promise<Response> {
   const timestamp = new Date().toISOString();
   const uptime = Math.round((Date.now() - bootTime) / 1000);
 
-  let database: { connected: boolean; error?: string } = { connected: false };
+  let database: { connected: boolean; error?: string };
   try {
     await env.DB.prepare("SELECT 1 AS probe").first();
     database = { connected: true };

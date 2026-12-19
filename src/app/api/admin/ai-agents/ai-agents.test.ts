@@ -5,7 +5,7 @@
  * These are unit tests using mocked handlers, not E2E tests.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { NextRequest } from "next/server";
 
 // Mock dependencies before importing routes

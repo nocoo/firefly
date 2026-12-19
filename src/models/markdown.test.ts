@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { renderMarkdown, extractToc, sanitizeUrl } from "./markdown";
 
 const originalR2PublicUrl = process.env.R2_PUBLIC_URL;
@@ -574,7 +574,7 @@ describe("sanitizeUrl", () => {
 
 describe("renderMarkdown with optimizeImages", () => {
   const opts = { optimizeImages: true };
-  // R2_PUBLIC_URL is set to https://assets.example.com in vitest.config.ts
+  // R2_PUBLIC_URL is set to https://assets.example.com in test/setup.ts
   const assetsHostname = (() => {
     const url = process.env.R2_PUBLIC_URL;
     if (!url) return "assets.example.com";
