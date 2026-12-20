@@ -25,8 +25,8 @@ import {
   SidebarHeader,
   SidebarBrand,
   SidebarToggle,
+  SidebarAction,
   SidebarItem,
-  SidebarIconItem,
   SidebarNav,
   SidebarGroup,
   SidebarFooter,
@@ -36,12 +36,7 @@ import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-  TooltipProvider,
 } from "@nocoo/basalt";
-import { useSidebar } from "@nocoo/basalt/components/sidebar";
 import { useCommandPalette } from "@/components/admin/command-palette";
 
 interface NavItem {
@@ -99,8 +94,6 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
-
 interface AdminSidebarProps {
   resizable?: boolean;
   /** When set, brand toggle dismisses the mobile drawer instead of collapsing the rail. */
@@ -124,23 +117,11 @@ function NavItemButton({
   return (
     <SidebarItem
       active={active}
-      aria-label={item.title}
-      className={
-        item.external ? "my-basalt-space-lg bg-basalt-primary text-basalt-primary-foreground" : ""
-      }
+      icon={<item.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+      label={item.title}
       onClick={(event) => onNavigate(item, event)}
       onAuxClick={(event) => onNavigate(item, event)}
-    >
-      <item.icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-      <span className="flex-1 truncate text-left">{item.title}</span>
-      {item.external ? (
-        <ExternalLink
-          className="h-3 w-3 shrink-0 text-basalt-primary-foreground/80"
-          strokeWidth={1.5}
-          aria-hidden="true"
-        />
-      ) : null}
-    </SidebarItem>
+    />
   );
 }
 
@@ -167,39 +148,6 @@ function NavGroupSection({
   );
 }
 
-function CollapsedNavItem({
-  item,
-  active,
-  onNavigate,
-}: {
-  item: NavItem;
-  active: boolean;
-  onNavigate: (item: NavItem, event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  return (
-    <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>
-        <SidebarIconItem
-          active={active}
-          aria-label={item.title}
-          className={
-            item.external
-              ? "my-basalt-space-lg bg-basalt-primary text-basalt-primary-foreground"
-              : ""
-          }
-          onClick={(event) => onNavigate(item, event)}
-          onAuxClick={(event) => onNavigate(item, event)}
-        >
-          <item.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-        </SidebarIconItem>
-      </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8}>
-        {item.title}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
 function AdminSidebarNav({
   isItemActive,
   onNavigate,
@@ -207,35 +155,22 @@ function AdminSidebarNav({
   isItemActive: (item: NavItem) => boolean;
   onNavigate: (item: NavItem, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const { collapsed, peeking } = useSidebar();
   const { setOpen: openSearch } = useCommandPalette();
-  const railCollapsed = collapsed && !peeking;
-
-  if (railCollapsed) {
-    return (
-      <SidebarNav aria-label="管理导航">
-        <SidebarSearch shortcut="⌘K" onClick={() => openSearch(true)} aria-label="搜索 (⌘K)">
-          搜索
-        </SidebarSearch>
-        <CollapsedNavItem item={VISIT_SITE_ITEM} active={false} onNavigate={onNavigate} />
-        {ALL_NAV_ITEMS.map((item) => (
-          <CollapsedNavItem
-            key={item.href}
-            item={item}
-            active={isItemActive(item)}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </SidebarNav>
-    );
-  }
 
   return (
     <SidebarNav aria-label="管理导航">
       <SidebarSearch shortcut="⌘K" onClick={() => openSearch(true)}>
         搜索
       </SidebarSearch>
-      <NavItemButton item={VISIT_SITE_ITEM} active={false} onNavigate={onNavigate} />
+      <SidebarAction
+        variant="primary"
+        icon={<ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
+        className="my-basalt-space-lg"
+        onClick={(event) => onNavigate(VISIT_SITE_ITEM, event)}
+        onAuxClick={(event) => onNavigate(VISIT_SITE_ITEM, event)}
+      >
+        {VISIT_SITE_ITEM.title}
+      </SidebarAction>
       {NAV_GROUPS.map((group) => (
         <NavGroupSection
           key={group.label}
@@ -288,31 +223,29 @@ export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminS
   );
 
   return (
-    <TooltipProvider delayDuration={0}>
-      <Sidebar resizable={resizable}>
-        <SidebarHeader>
-          <SidebarBrand
-            logo={
-              <Link href="/admin" aria-label="管理首页">
-                <img src="/logo-80.png" alt="Firefly" width={24} height={24} />
-              </Link>
-            }
-            name="Firefly"
-            version={`v${APP_VERSION}`}
-            action={brandAction}
-          />
-        </SidebarHeader>
-        <AdminSidebarNav isItemActive={isItemActive} onNavigate={navigate} />
-        <SidebarFooter>
-          <SidebarUser
-            avatar={userAvatar}
-            name={user.name ?? "管理员"}
-            email={user.email}
-            signOutLabel="退出登录"
-            onSignOut={() => signOut({ callbackUrl: "/login" })}
-          />
-        </SidebarFooter>
-      </Sidebar>
-    </TooltipProvider>
+    <Sidebar resizable={resizable}>
+      <SidebarHeader>
+        <SidebarBrand
+          logo={
+            <Link href="/admin" aria-label="管理首页">
+              <img src="/logo-80.png" alt="Firefly" width={24} height={24} />
+            </Link>
+          }
+          name="Firefly"
+          version={`v${APP_VERSION}`}
+          action={brandAction}
+        />
+      </SidebarHeader>
+      <AdminSidebarNav isItemActive={isItemActive} onNavigate={navigate} />
+      <SidebarFooter>
+        <SidebarUser
+          avatar={userAvatar}
+          name={user.name ?? "管理员"}
+          email={user.email}
+          signOutLabel="退出登录"
+          onSignOut={() => signOut({ callbackUrl: "/login" })}
+        />
+      </SidebarFooter>
+    </Sidebar>
   );
 }
