@@ -131,7 +131,7 @@ export const SLOTS: SlotDefinition[] = [
     id: "B1",
     name: "B1: Build",
     stages: ["pre-push"],
-    target: "Next.js standalone bundle from this snapshot (next build --webpack)",
+    target: "Next.js standalone bundle from this snapshot (next build)",
     steps: [{ label: "build", command: "bun run build", timeoutMs: 7 * MIN }],
   },
   {

@@ -12,6 +12,7 @@ const requestTimeEntries = [
   ["src/app/(blog)/page.tsx", 2],
   ["src/app/(blog)/archive/page.tsx", 2],
   ["src/app/not-found.tsx", 1],
+  ["src/app/(blog)/not-found.tsx", 1],
   ["src/app/sitemap.xml/route.ts", 1],
 ] as const;
 
@@ -27,10 +28,10 @@ describe("production container", () => {
     expect(dockerfile).not.toMatch(/--(?:production|omit|ignore-scripts)|bun update|npm install/);
   });
 
-  it("uses the native webpack build without canary workarounds", () => {
+  it("uses the native Turbopack build without canary workarounds", () => {
     const pkg = JSON.parse(source("package.json"));
     expect(pkg.dependencies.next).toBe("16.5.3");
-    expect(pkg.scripts.build).toBe("next build --webpack");
+    expect(pkg.scripts.build).toBe("next build");
     expect(dockerfile).toContain("npm run build");
     expect(dockerfile).not.toMatch(
       /bun (?:--bun|run build)|ignoreBuildErrors|canary|NEXT_PRIVATE_/,

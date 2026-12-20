@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "dev": "next dev --webpack -p 7028",
-    "build": "next build --webpack",
+    "dev": "next dev -p 7028",
+    "build": "next build",
     "start": "next start",
     "test": "bun test src scripts",
     "test:watch": "bun test --watch src scripts",

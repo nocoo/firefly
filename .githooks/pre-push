@@ -69,11 +69,26 @@ link_tree() {
 	ln -s "$from/node_modules/.bin" "$to/node_modules/.bin"
 }
 
+clone_tree() {
+	from=$1
+	to=$2
+	# Turbopack rejects node_modules symlinks that point outside the worktree root.
+	if cp -cRP "$from/node_modules" "$to/node_modules" 2>/dev/null; then
+		return 0
+	fi
+	rm -rf "$to/node_modules"
+	if cp -a --reflink=auto "$from/node_modules" "$to/node_modules" 2>/dev/null; then
+		return 0
+	fi
+	rm -rf "$to/node_modules"
+	cp -RP "$from/node_modules" "$to/node_modules"
+}
+
 # The worktree must run against the dependencies its own manifests declare.
 prepare_dependencies() {
 	worktree=$1
 	if cmp -s "$worktree/package.json" "$repo/package.json" && cmp -s "$worktree/bun.lock" "$repo/bun.lock"; then
-		link_tree "$repo" "$worktree"
+		clone_tree "$repo" "$worktree"
 	else
 		echo "▸ manifests differ from the installed tree — frozen install in the worktree"
 		install_in "$worktree"

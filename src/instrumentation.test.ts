@@ -4,7 +4,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "bun:test";
 // handle). Reset modules between tests so each scenario sees a clean start.
 async function freshModule() {
   vi.resetModules();
-  return await import("./instrumentation");
+  const [monitor, instrumentation] = await Promise.all([
+    import("./lib/memory-monitor"),
+    import("./instrumentation"),
+  ]);
+  return { ...monitor, ...instrumentation };
 }
 
 beforeEach(() => {

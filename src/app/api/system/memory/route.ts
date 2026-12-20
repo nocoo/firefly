@@ -4,7 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { getMemoryStats } from "@/instrumentation";
+import { getMemoryStats } from "@/lib/memory-monitor";
 
 export async function GET(): Promise<Response> {
   // Auth check — only authenticated users can view system stats
