@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.19.22 (2026-12-20)
+
+- chore: migrate next build and dev to turbopack
+- chore(deps): bump next 16.5.1 to 16.5.3
+
 ## v2.19.21 (2026-12-20)
 
 - chore(deps): upgrade basalt to 3.7.0 and adopt SidebarItem/SidebarAction
