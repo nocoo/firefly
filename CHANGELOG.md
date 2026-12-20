@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.19.21 (2026-12-20)
+
+- chore(deps): upgrade basalt to 3.7.0 and adopt SidebarItem/SidebarAction
+- perf(d1): optimize adjacent, related and redirects
+- fix(worker): split fts special chars consistently
+
 ## v2.19.20 (2026-12-19)
 
 - chore: bump bun image to 1.5.0 and drop dotenv
