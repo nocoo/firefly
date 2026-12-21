@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "bun:test";
-import { ThemeProvider } from "@nocoo/basalt";
 
 let mockSearchParams = new URLSearchParams();
 
@@ -17,7 +16,7 @@ import { APP_VERSION } from "@/lib/version";
 import { LoginCard } from "./login-card";
 
 const renderLogin = (logoUrl: string | null) =>
-  renderToStaticMarkup(createElement(ThemeProvider, null, createElement(LoginCard, { logoUrl })));
+  renderToStaticMarkup(createElement(LoginCard, { logoUrl }));
 
 describe("LoginCard", () => {
   beforeEach(() => {

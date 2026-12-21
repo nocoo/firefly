@@ -1,5 +1,21 @@
 # Retrospective
 
+### 2026-12-21: Do not paper over a missing React provider inside the unit test
+
+Switching `LoginCard` from the local `next-themes` `ThemeToggle` to `@nocoo/basalt`'s
+`ThemeToggle` caused `login-card.test.ts` to fail with
+`useTheme must be used within ThemeProvider`. Instead of recognizing that `/login`
+sits outside `src/app/admin/layout.tsx`'s `BasaltThemeProvider` (root layout only
+provides `next-themes`), the test helper was wrapped in `ThemeProvider` to make
+the unit test pass. E2E did not catch it because `E2E_AUTH_BYPASS=1` redirects
+`/login` to `/admin` before `LoginCard` renders. In production, unauthenticated
+visits to `/admin` redirected to `/login` and hit Next.js's global error screen.
+
+Fix and rule: `LoginCard` now wraps itself in `BasaltThemeProvider`, and
+`login-card.test.ts` renders `<LoginCard />` directly with no external provider.
+When a unit test fails on a missing context provider, verify whether the real
+route tree supplies that provider before adding a wrapper to the test.
+
 ### 2026-11-11: A gate that cannot fail is not a gate
 
 Aligning the repository with System0 (base-ci v2026.13) exposed four checks that

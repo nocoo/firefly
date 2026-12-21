@@ -4,6 +4,7 @@ import { ThemeToggle } from "@nocoo/basalt";
 import { ProjectLinks } from "@nocoo/basalt/components/app-header";
 import { LoadingScreen } from "@nocoo/basalt/components/loading-screen";
 import { LoginBadge, LoginProviderButton, LoginScreen } from "@nocoo/basalt/components/login-badge";
+import { ThemeProvider as BasaltThemeProvider } from "@nocoo/basalt/providers/theme";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -67,15 +68,17 @@ function LoginContent({ logoUrl }: { logoUrl: string | null }) {
 
 export function LoginCard({ logoUrl }: { logoUrl: string | null }) {
   return (
-    <Suspense
-      fallback={
-        <LoadingScreen
-          label="加载中"
-          mark={<img src="/logo-24.png" alt="" width={24} height={24} />}
-        />
-      }
-    >
-      <LoginContent logoUrl={logoUrl} />
-    </Suspense>
+    <BasaltThemeProvider defaultTheme="system">
+      <Suspense
+        fallback={
+          <LoadingScreen
+            label="加载中"
+            mark={<img src="/logo-24.png" alt="" width={24} height={24} />}
+          />
+        }
+      >
+        <LoginContent logoUrl={logoUrl} />
+      </Suspense>
+    </BasaltThemeProvider>
   );
 }
