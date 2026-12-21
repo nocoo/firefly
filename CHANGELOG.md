@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.20.1 (2026-12-21)
+
+- fix(auth): wrap login card in basalt theme provider
+- fix: migrate test-utils import to bun:test
+
+
 ## v2.20.0 (2026-12-21)
 
 - refactor: shrink codebase by 50%
