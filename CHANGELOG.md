@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.20.0 (2026-12-21)
+
+- refactor: shrink codebase by 50%
+
+
 ## v2.19.22 (2026-12-20)
 
 - chore: migrate next build and dev to turbopack
