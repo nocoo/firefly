@@ -4,8 +4,7 @@ import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
 import { IBM_Plex_Sans, IBM_Plex_Mono, IBM_Plex_Serif } from "next/font/google";
 import { SITE_URL, OG_LOCALE, HTML_LANG, twitterAccountMeta, rssAlternateTypes } from "@/lib/seo";
 import { getDb } from "@/lib/db";
-import { getSiteSettings } from "@/data/public-content";
-import { loadSiteIdentity } from "@/lib/site-identity";
+import { getSiteSettings, loadSiteIdentity } from "@/data/public-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -44,17 +43,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const fullTitle = settings.siteTagline
     ? `${settings.siteName} – ${settings.siteTagline}`
     : settings.siteName;
-
-  // Prefer siteDescription; fall back to siteTagline; omit if both empty
-  // so Next.js does not render an empty <meta name="description"> tag.
   const description = settings.siteDescription || settings.siteTagline || undefined;
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: {
-      default: fullTitle,
-      template: `%s | ${settings.siteName}`,
-    },
+    title: { default: fullTitle, template: `%s | ${settings.siteName}` },
     description,
     authors: [{ name: identity.siteAuthor, url: SITE_URL }],
     creator: identity.siteAuthor,
@@ -89,13 +82,8 @@ export async function generateMetadata(): Promise<Metadata> {
       title: fullTitle,
       description,
     },
-    icons: {
-      icon: "/api/favicon",
-      apple: "/api/favicon?size=180",
-    },
-    other: {
-      "text-scale": "scale",
-    },
+    icons: { icon: "/api/favicon", apple: "/api/favicon?size=180" },
+    other: { "text-scale": "scale" },
   };
 }
 

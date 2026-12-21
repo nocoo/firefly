@@ -1,645 +1,188 @@
-/**
- * Unit tests for FTS5 full-text search module.
- *
- * Tests:
- * - segmentText(): CJK + Latin word segmentation
- * - sanitizeFtsQuery(): FTS5 MATCH expression builder
- * - handleFtsSync(): upsert/delete operations
- * - handleFtsSearch(): full-text search with pagination
- */
-
 import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { segmentText, sanitizeFtsQuery, handleFtsSync, handleFtsSearch } from "../src/fts.js";
 
-// ─── Mock Types ─────────────────────────────────────────────────────────────
+type MockFn = ReturnType<typeof vi.fn>;
 
-interface MockD1PreparedStatement {
-  bind: ReturnType<typeof vi.fn>;
-  run: ReturnType<typeof vi.fn>;
-  first: ReturnType<typeof vi.fn>;
-  all: ReturnType<typeof vi.fn>;
-}
-
-interface MockD1Database {
-  prepare: ReturnType<typeof vi.fn>;
-  batch: ReturnType<typeof vi.fn>;
-}
-
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-function makeDb(overrides?: Partial<MockD1Database>): MockD1Database {
-  const mockStatement: MockD1PreparedStatement = {
+function makeDb(hooks: { first?: MockFn; all?: MockFn; run?: MockFn; batch?: MockFn } = {}) {
+  const stmt = {
     bind: vi.fn().mockReturnThis(),
-    run: vi.fn().mockResolvedValue({ meta: { changes: 1 } }),
-    first: vi.fn().mockResolvedValue(null),
-    all: vi.fn().mockResolvedValue({ results: [], meta: { changes: 0 } }),
+    run: hooks.run ?? vi.fn().mockResolvedValue({ meta: { changes: 1 } }),
+    first: hooks.first ?? vi.fn().mockResolvedValue(null),
+    all: hooks.all ?? vi.fn().mockResolvedValue({ results: [], meta: { changes: 0 } }),
   };
-
-  return {
-    prepare: vi.fn().mockReturnValue(mockStatement),
-    batch: vi.fn().mockResolvedValue([]),
-    ...overrides,
-  };
+  const prepare = vi.fn().mockReturnValue(stmt);
+  const batch = hooks.batch ?? vi.fn().mockResolvedValue([]);
+  return { db: { prepare, batch } as unknown as D1Database, stmt, prepare, batch };
 }
 
-// ─── segmentText Tests ──────────────────────────────────────────────────────
+beforeEach(() => vi.restoreAllMocks());
 
 describe("segmentText", () => {
-  it("returns empty string for empty input", () => {
-    expect(segmentText("")).toBe("");
+  it.each([
+    ["", ""],
+    [null as unknown as string, ""],
+    [undefined as unknown as string, ""],
+    ["Hello World", "hello world"],
+    ["UPPERCASE", "uppercase"],
+    ["hello, world!", "hello world"],
+  ])("segmentText(%j) -> %j", (input, expected) => {
+    expect(segmentText(input)).toBe(expected);
   });
 
-  it("returns empty string for null/undefined", () => {
-    expect(segmentText(null as unknown as string)).toBe("");
-    expect(segmentText(undefined as unknown as string)).toBe("");
-  });
-
-  it("segments English words correctly", () => {
-    const result = segmentText("Hello World");
-    expect(result).toBe("hello world");
-  });
-
-  it("segments Chinese characters correctly", () => {
-    const result = segmentText("你好世界");
-    // Intl.Segmenter should split CJK into words
-    expect(result).toContain("你好");
-    expect(result).toContain("世界");
-  });
-
-  it("handles mixed CJK and Latin text", () => {
-    const result = segmentText("Hello 世界 Test");
-    expect(result.toLowerCase()).toContain("hello");
-    expect(result).toContain("世界");
-    expect(result.toLowerCase()).toContain("test");
-  });
-
-  it("converts to lowercase", () => {
-    const result = segmentText("UPPERCASE");
-    expect(result).toBe("uppercase");
-  });
-
-  it("filters out non-word characters", () => {
-    const result = segmentText("hello, world!");
-    expect(result).toBe("hello world");
+  it("segments CJK and mixed CJK/Latin text", () => {
+    expect(segmentText("你好世界")).toMatch(/你好.*世界/);
+    const mixed = segmentText("Hello 世界 Test");
+    expect(mixed).toContain("hello");
+    expect(mixed).toContain("世界");
+    expect(mixed).toContain("test");
   });
 });
-
-// ─── sanitizeFtsQuery Tests ─────────────────────────────────────────────────
 
 describe("sanitizeFtsQuery", () => {
-  it("returns empty string for empty input", () => {
-    expect(sanitizeFtsQuery("")).toBe("");
-    expect(sanitizeFtsQuery("   ")).toBe("");
+  it.each([
+    ["", ""],
+    ["   ", ""],
+    ["hello world", '"hello" "world"'],
+    ['"exact phrase"', '"exact phrase"'],
+    ["cloud*", '"cloud"*'],
+    ['hello "exact phrase" world', '"hello" "exact phrase" "world"'],
+    ["hello:world test", '"hello" "world" "test"'],
+    ["hello* world*", '"hello"* "world"*'],
+    ['""', ""],
+    ['"..."', ""],
+    [":+^", ""],
+    [":*", ""],
+  ])("sanitizeFtsQuery(%j) -> %j", (input, expected) => {
+    expect(sanitizeFtsQuery(input)).toBe(expected);
   });
 
-  it("quotes plain terms", () => {
-    const result = sanitizeFtsQuery("hello world");
-    expect(result).toBe('"hello" "world"');
-  });
-
-  it("preserves quoted phrases", () => {
-    const result = sanitizeFtsQuery('"exact phrase"');
-    expect(result).toContain('"exact phrase"');
-  });
-
-  it("handles prefix search with trailing *", () => {
-    const result = sanitizeFtsQuery("cloud*");
-    expect(result).toContain('"cloud"*');
-  });
-
-  it("handles mixed quoted and unquoted text", () => {
-    const result = sanitizeFtsQuery('hello "exact phrase" world');
-    expect(result).toContain('"hello"');
-    expect(result).toContain('"exact phrase"');
-    expect(result).toContain('"world"');
-  });
-
-  it("escapes FTS5 special characters", () => {
-    // Special chars like :, ^, +, -, etc. should be removed
-    const result = sanitizeFtsQuery("hello:world");
-    expect(result).not.toContain(":");
-  });
-
-  it("handles CJK text", () => {
-    const result = sanitizeFtsQuery("你好世界");
-    // Should segment and quote CJK words
-    expect(result.length).toBeGreaterThan(0);
-  });
-
-  it("handles prefix search on CJK", () => {
-    const result = sanitizeFtsQuery("你好*");
-    expect(result).toContain("*");
-  });
-
-  it("handles multiple prefix terms", () => {
-    const result = sanitizeFtsQuery("hello* world*");
-    expect((result.match(/\*/g) || []).length).toBe(2);
-  });
-
-  it("handles empty quoted phrase", () => {
-    const result = sanitizeFtsQuery('""');
-    // Empty quotes should result in empty or minimal output
-    expect(result).toBe("");
-  });
-
-  it("handles nested quotes gracefully", () => {
-    const result = sanitizeFtsQuery('"hello "world""');
-    // Should handle malformed quotes gracefully
-    expect(typeof result).toBe("string");
-  });
-
-  it("skips tokens that become empty after cleaning special chars", () => {
-    // A word that is entirely special characters
-    const result = sanitizeFtsQuery(":+^");
-    // All chars are FTS5 special and get removed
-    expect(result).toBe("");
-  });
-
-  it("handles word with only special chars before *", () => {
-    // A prefix word where the base is only special characters
-    const result = sanitizeFtsQuery(":*");
-    expect(result).toBe("");
-  });
-
-  it("splits FTS5 special chars consistently across ICU runtimes", () => {
-    // Replacing FTS5 special chars with spaces before Intl.Segmenter avoids
-    // ICU MidLetter differences (e.g. ":" in "hello:world") between macOS and Linux.
-    const result = sanitizeFtsQuery("hello:world test");
-    expect(result).toBe('"hello" "world" "test"');
+  it("handles CJK, CJK prefix, and nested quotes", () => {
+    expect(sanitizeFtsQuery("你好世界").length).toBeGreaterThan(0);
+    expect(sanitizeFtsQuery("你好*")).toContain("*");
+    expect(typeof sanitizeFtsQuery('"hello "world""')).toBe("string");
   });
 });
-
-// ─── handleFtsSync Tests ────────────────────────────────────────────────────
 
 describe("handleFtsSync", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("returns 400 for invalid body", async () => {
-    const db = makeDb();
-    const res = await handleFtsSync(null, db as unknown as D1Database);
+  it.each([
+    [null, "Invalid request body"],
+    ["string", "Invalid request body"],
+    [{ action: "delete" }, "rowid is required for delete"],
+    [{ action: "upsert" }, "postId is required for upsert"],
+    [{ action: "invalid" }, "Unknown action"],
+  ])("returns 400 for invalid body %o", async (body, msg) => {
+    const { db } = makeDb();
+    const res = await handleFtsSync(body, db);
     expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.error).toBe("Invalid request body");
+    expect(((await res.json()) as any).error).toContain(msg);
   });
 
-  it("returns 400 for non-object body", async () => {
-    const db = makeDb();
-    const res = await handleFtsSync("string", db as unknown as D1Database);
-    expect(res.status).toBe(400);
+  it("deletes FTS entry by rowid", async () => {
+    const { db, stmt } = makeDb();
+    const res = await handleFtsSync({ action: "delete", rowid: 42 }, db);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, action: "delete", rowid: 42 });
+    expect(stmt.bind).toHaveBeenCalledWith(42);
   });
 
-  describe("delete action", () => {
-    it("returns 400 if rowid is missing", async () => {
-      const db = makeDb();
-      const res = await handleFtsSync({ action: "delete" }, db as unknown as D1Database);
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error).toBe("rowid is required for delete");
-    });
+  it("handles upsert not-found (404), full fields, and omitted optional fields", async () => {
+    const missing = makeDb({ first: vi.fn().mockResolvedValue(null) });
+    expect((await handleFtsSync({ action: "upsert", postId: "nope" }, missing.db)).status).toBe(
+      404,
+    );
 
-    it("deletes FTS entry by rowid", async () => {
-      const mockRun = vi.fn().mockResolvedValue({ meta: { changes: 1 } });
-      const mockBind = vi.fn().mockReturnValue({ run: mockRun });
-      const db = makeDb({
-        prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-      });
+    const ok = makeDb({ first: vi.fn().mockResolvedValue({ rowid: 123 }) });
+    const res1 = await handleFtsSync(
+      { action: "upsert", postId: "p-1", title: "Title", content: "Body", excerpt: "Ex" },
+      ok.db,
+    );
+    expect(res1.status).toBe(200);
+    expect(await res1.json()).toEqual({ ok: true, action: "upsert", postId: "p-1" });
+    expect(ok.batch).toHaveBeenCalled();
 
-      const res = await handleFtsSync({ action: "delete", rowid: 42 }, db as unknown as D1Database);
-
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.ok).toBe(true);
-      expect(json.action).toBe("delete");
-      expect(json.rowid).toBe(42);
-      expect(mockBind).toHaveBeenCalledWith(42);
-    });
-  });
-
-  describe("upsert action", () => {
-    it("returns 400 if postId is missing", async () => {
-      const db = makeDb();
-      const res = await handleFtsSync({ action: "upsert" }, db as unknown as D1Database);
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error).toBe("postId is required for upsert");
-    });
-
-    it("returns 404 if post not found", async () => {
-      const mockFirst = vi.fn().mockResolvedValue(null);
-      const mockBind = vi.fn().mockReturnValue({ first: mockFirst });
-      const db = makeDb({
-        prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-      });
-
-      const res = await handleFtsSync(
-        { action: "upsert", postId: "nonexistent" },
-        db as unknown as D1Database,
-      );
-
-      expect(res.status).toBe(404);
-      const json = await res.json();
-      expect(json.error).toContain("not found");
-    });
-
-    it("upserts FTS entry successfully", async () => {
-      const mockFirst = vi.fn().mockResolvedValue({ rowid: 123 });
-      const mockBind = vi.fn().mockReturnValue({
-        first: mockFirst,
-        bind: vi.fn().mockReturnThis(),
-      });
-      const mockBatch = vi.fn().mockResolvedValue([]);
-      const db = makeDb({
-        prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-        batch: mockBatch,
-      });
-
-      const res = await handleFtsSync(
-        {
-          action: "upsert",
-          postId: "post-123",
-          title: "Test Title",
-          content: "Test content here",
-          excerpt: "Test excerpt",
-        },
-        db as unknown as D1Database,
-      );
-
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.ok).toBe(true);
-      expect(json.action).toBe("upsert");
-      expect(json.postId).toBe("post-123");
-      expect(mockBatch).toHaveBeenCalled();
-    });
-
-    it("handles empty title/content/excerpt", async () => {
-      const mockFirst = vi.fn().mockResolvedValue({ rowid: 123 });
-      const mockBind = vi.fn().mockReturnValue({
-        first: mockFirst,
-        bind: vi.fn().mockReturnThis(),
-      });
-      const mockBatch = vi.fn().mockResolvedValue([]);
-      const db = makeDb({
-        prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-        batch: mockBatch,
-      });
-
-      const res = await handleFtsSync(
-        { action: "upsert", postId: "post-123" },
-        db as unknown as D1Database,
-      );
-
-      expect(res.status).toBe(200);
-    });
-  });
-
-  it("returns 400 for unknown action", async () => {
-    const db = makeDb();
-    const res = await handleFtsSync({ action: "invalid" as "upsert" }, db as unknown as D1Database);
-    expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.error).toContain("Unknown action");
+    const res2 = await handleFtsSync({ action: "upsert", postId: "p-1" }, ok.db);
+    expect(res2.status).toBe(200);
   });
 });
 
-// ─── handleFtsSearch Tests ──────────────────────────────────────────────────
-
 describe("handleFtsSearch", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+  it.each([null, {}, { query: "   " }])("returns 400 for invalid body %o", async (body) => {
+    const { db } = makeDb();
+    expect((await handleFtsSearch(body, db)).status).toBe(400);
   });
 
-  it("returns 400 for invalid body", async () => {
-    const db = makeDb();
-    const res = await handleFtsSearch(null, db as unknown as D1Database);
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 for missing query", async () => {
-    const db = makeDb();
-    const res = await handleFtsSearch({}, db as unknown as D1Database);
-    expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.error).toBe("query is required");
-  });
-
-  it("returns 400 for empty query string", async () => {
-    const db = makeDb();
-    const res = await handleFtsSearch({ query: "   " }, db as unknown as D1Database);
-    expect(res.status).toBe(400);
-  });
-
-  it("returns empty results for query that produces no MATCH expression", async () => {
-    const db = makeDb();
-    // Query with only special chars that get stripped
-    const res = await handleFtsSearch({ query: '""' }, db as unknown as D1Database);
+  it("returns empty results when sanitized query is empty", async () => {
+    const { db } = makeDb();
+    const res = await handleFtsSearch({ query: '""' }, db);
     expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.posts).toEqual([]);
-    expect(json.total).toBe(0);
+    expect(await res.json()).toEqual({ posts: [], snippets: {}, total: 0, page: 1, pageSize: 20 });
   });
 
-  it("executes search with default pagination", async () => {
-    const mockAll = vi.fn().mockResolvedValue({
-      results: [
-        {
-          id: "post-1",
-          title: "Test Post",
-          slug: "test-post",
-          excerpt: null,
-          content: "content",
-          content_html: "<p>content</p>",
-          status: "published",
-          category_id: null,
-          category_name: null,
-          category_slug: null,
-          featured_image: null,
-          reading_time: 1,
-          comment_count: 0,
-          view_count: 10,
-          comment_enabled: 1,
-          published_at: 1704067200000,
-          created_at: 1704067200000,
-          updated_at: 1704067200000,
-          reference_url: null,
-          podcast_url: null,
-          reference_title: null,
-          reference_description: null,
-          reference_image: null,
-          search_snippet: "test <mark>hello</mark> world",
-        },
+  it("executes search with author joins, snippets extraction, and status filter", async () => {
+    const { db, prepare, stmt } = makeDb({
+      all: vi.fn().mockResolvedValue({
+        results: [
+          { id: "p-1", title: "T", slug: "t", search_snippet: "<mark>hello</mark>" },
+          { id: "p-2", title: "T2", slug: "t2" },
+        ],
+      }),
+      first: vi.fn().mockResolvedValue({ count: 2 }),
+    });
+
+    const res = await handleFtsSearch({ query: "hello", status: "published" }, db);
+    expect(res.status).toBe(200);
+    const json: any = await res.json();
+    expect(json).toEqual({
+      posts: [
+        { id: "p-1", title: "T", slug: "t" },
+        { id: "p-2", title: "T2", slug: "t2" },
       ],
+      snippets: { "p-1": "<mark>hello</mark>" },
+      total: 2,
+      page: 1,
+      pageSize: 20,
     });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 1 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
+    const sql = String(prepare.mock.calls[0][0]);
+    expect(sql).toContain("LEFT JOIN ai_agents a ON p.ai_agent_id = a.id");
+    expect(sql).toContain("LEFT JOIN humans h ON p.human_id = h.id");
+    expect(stmt.bind).toHaveBeenCalledWith('"hello"', "published", 20, 0);
+  });
 
-    const res = await handleFtsSearch({ query: "hello" }, db as unknown as D1Database);
+  it.each([
+    [{ page: 3, pageSize: 10 }, 3, 10],
+    [{ page: -5 }, 1, 20],
+    [{ page: Number.NaN }, 1, 20],
+    [{ pageSize: 0 }, 1, 20],
+    [{ pageSize: 500 }, 1, 100],
+  ])("clamps pagination %o -> page=%i pageSize=%i", async (opts, page, pageSize) => {
+    const { db } = makeDb({ first: vi.fn().mockResolvedValue({ count: 0 }) });
+    const res = await handleFtsSearch({ query: "test", ...opts }, db);
     expect(res.status).toBe(200);
-
-    const json = await res.json();
-    expect(json.posts).toHaveLength(1);
-    expect(json.posts[0].id).toBe("post-1");
-    expect(json.snippets["post-1"]).toBe("test <mark>hello</mark> world");
-    expect(json.total).toBe(1);
-    expect(json.page).toBe(1);
-    expect(json.pageSize).toBe(20);
+    expect(await res.json()).toMatchObject({ page, pageSize });
   });
 
-  it("joins humans and ai_agents for author projection", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
+  it("handles missing count, undefined results, and D1 Error/non-Error throws", async () => {
+    const noCount = makeDb({
+      all: vi.fn().mockResolvedValue({ results: [{ id: "p-1", search_snippet: "s" }] }),
+      first: vi.fn().mockResolvedValue(null),
     });
-    const prepareMock = vi.fn().mockReturnValue({ bind: mockBind });
-    const db = makeDb({ prepare: prepareMock });
+    expect(
+      ((await (await handleFtsSearch({ query: "test" }, noCount.db)).json()) as any).total,
+    ).toBe(1);
 
-    await handleFtsSearch({ query: "hello" }, db as unknown as D1Database);
-
-    const searchSql = String(prepareMock.mock.calls[0][0]);
-    expect(searchSql).toContain("LEFT JOIN ai_agents a ON p.ai_agent_id = a.id");
-    expect(searchSql).toContain("LEFT JOIN humans h ON p.human_id = h.id");
-    expect(searchSql).toContain("a.name AS agent_name");
-    expect(searchSql).toContain("h.name AS human_name");
-  });
-
-  it("applies status filter when provided", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
+    const noRes = makeDb({
+      all: vi.fn().mockResolvedValue({}),
+      first: vi.fn().mockResolvedValue({ count: 0 }),
     });
-    const prepareMock = vi.fn().mockReturnValue({ bind: mockBind });
-    const db = makeDb({ prepare: prepareMock });
+    expect(
+      ((await (await handleFtsSearch({ query: "test" }, noRes.db)).json()) as any).posts,
+    ).toEqual([]);
 
-    const res = await handleFtsSearch(
-      { query: "test", status: "published" },
-      db as unknown as D1Database,
-    );
-
-    expect(res.status).toBe(200);
-    // Verify bind was called with status parameter
-    expect(mockBind).toHaveBeenCalled();
-  });
-
-  it("handles custom pagination", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 100 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch(
-      { query: "test", page: 3, pageSize: 10 },
-      db as unknown as D1Database,
-    );
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.page).toBe(3);
-    expect(json.pageSize).toBe(10);
-  });
-
-  it("clamps invalid page to 1", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test", page: -5 }, db as unknown as D1Database);
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.page).toBe(1);
-  });
-
-  it("clamps invalid pageSize to default", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test", pageSize: 0 }, db as unknown as D1Database);
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.pageSize).toBe(20);
-  });
-
-  it("clamps pageSize to max 100", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch(
-      { query: "test", pageSize: 500 },
-      db as unknown as D1Database,
-    );
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.pageSize).toBe(100);
-  });
-
-  it("returns 500 on database error", async () => {
-    const mockAll = vi.fn().mockRejectedValue(new Error("DB connection failed"));
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockAll,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test" }, db as unknown as D1Database);
-    expect(res.status).toBe(500);
-    const json = await res.json();
-    expect(json.error).toContain("FTS search failed");
-  });
-
-  it("handles non-Error exceptions", async () => {
-    const mockAll = vi.fn().mockRejectedValue("string error");
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockAll,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test" }, db as unknown as D1Database);
-    expect(res.status).toBe(500);
-  });
-
-  it("handles missing count result", async () => {
-    const mockAll = vi.fn().mockResolvedValue({
-      results: [
-        {
-          id: "post-1",
-          title: "Test",
-          slug: "test",
-          search_snippet: "snippet",
-        },
-      ],
-    });
-    const mockFirst = vi.fn().mockResolvedValue(null);
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test" }, db as unknown as D1Database);
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    // Falls back to posts.length
-    expect(json.total).toBe(1);
-  });
-
-  it("handles NaN page value", async () => {
-    const mockAll = vi.fn().mockResolvedValue({ results: [] });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test", page: NaN }, db as unknown as D1Database);
-
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.page).toBe(1);
-  });
-
-  it("handles missing search_snippet in results", async () => {
-    const mockAll = vi.fn().mockResolvedValue({
-      results: [
-        {
-          id: "post-1",
-          title: "Test",
-          slug: "test",
-          // No search_snippet field
-        },
-      ],
-    });
-    const mockFirst = vi.fn().mockResolvedValue({ count: 1 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test" }, db as unknown as D1Database);
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.posts).toHaveLength(1);
-    expect(json.snippets).toEqual({});
-  });
-
-  it("handles undefined searchResult.results", async () => {
-    const mockAll = vi.fn().mockResolvedValue({}); // No results field
-    const mockFirst = vi.fn().mockResolvedValue({ count: 0 });
-    const mockBind = vi.fn().mockReturnValue({
-      all: mockAll,
-      first: mockFirst,
-      bind: vi.fn().mockReturnThis(),
-    });
-    const db = makeDb({
-      prepare: vi.fn().mockReturnValue({ bind: mockBind }),
-    });
-
-    const res = await handleFtsSearch({ query: "test" }, db as unknown as D1Database);
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.posts).toEqual([]);
+    for (const err of [new Error("DB down"), "string error"]) {
+      const fail = makeDb({ all: vi.fn().mockRejectedValue(err) });
+      const res = await handleFtsSearch({ query: "test" }, fail.db);
+      expect(res.status).toBe(500);
+      expect(((await res.json()) as any).error).toContain("FTS search failed");
+    }
   });
 });

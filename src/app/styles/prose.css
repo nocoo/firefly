@@ -1,13 +1,4 @@
-/* Prose typography for blog body */
-
-/*
- * ==========================================================================
- * Prose typography — CJK-optimized, driven by --ff-body/heading/quote
- * ==========================================================================
- */
 .prose-firefly {
-  /* Bridge Tailwind Typography color variables to blog design tokens.
-     Without this, .prose defaults (gray-900) leak through in dark mode. */
   --tw-prose-body: var(--blog-text);
   --tw-prose-headings: var(--blog-text);
   --tw-prose-lead: var(--blog-text);
@@ -26,88 +17,71 @@
   --tw-prose-pre-bg: var(--blog-code-bg);
   --tw-prose-th-borders: var(--blog-separator);
   --tw-prose-td-borders: var(--blog-separator);
-
-  font-family: var(--ff-body);
+  font: 1.0625rem / 1.85 var(--ff-body);
   color: var(--blog-text);
-  font-size: 1.0625rem;
-  line-height: 1.85;
   overflow-wrap: break-word;
-
-  /* `pretty` lets the browser look ahead a few lines and avoid orphan words
-   * at paragraph ends. CJK long titles benefit from `balance` on headings. */
   & p {
     margin-block: 1.25em;
     text-wrap: pretty;
   }
-
-  /* Headings */
   & :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--ff-heading);
     text-wrap: balance;
   }
+  & :is(h1, h2) {
+    font-weight: 700;
+  }
+  & :is(h3, h4, h5, h6) {
+    font-weight: 600;
+  }
   & h1 {
     font-size: 1.75em;
-    font-weight: 700;
     letter-spacing: 0.02em;
   }
   & h2 {
     font-size: 1.375em;
-    font-weight: 700;
     letter-spacing: 0.01em;
   }
   & h3 {
     font-size: 1.1875em;
-    font-weight: 600;
   }
   & h4 {
     font-size: 1.0625em;
-    font-weight: 600;
   }
   & h5 {
     font-size: 1em;
-    font-weight: 600;
   }
   & h6 {
     font-size: 0.9375em;
-    font-weight: 600;
   }
-
-  /* Blockquote */
   & blockquote {
     font-family: var(--ff-quote);
     font-style: normal;
     border-left-color: var(--blog-separator);
+    & p {
+      font-style: normal;
+    }
   }
-  & blockquote p {
-    font-style: normal;
-  }
-
-  /* Code */
-  & pre {
+  & :is(pre, :not(pre) > code) {
     font-family: var(--ff-mono);
-    font-size: 0.8125em;
     border: 1px solid var(--blog-separator);
     background: var(--blog-code-bg);
+  }
+  & pre {
+    font-size: 0.8125em;
   }
   & :not(pre) > code {
-    font-family: var(--ff-mono);
     font-size: 0.875em;
     padding: 0.2em 0.4em;
-    border: 1px solid var(--blog-separator);
-    background: var(--blog-code-bg);
     border-radius: 3px;
+    &::before,
+    &::after {
+      content: none;
+    }
   }
-  & :not(pre) > code::before,
-  & :not(pre) > code::after {
-    content: none;
-  }
-
-  /* Images */
   & img {
     margin-inline: auto;
   }
-
-  /* Tables */
   & table {
     font-size: 0.875em;
     border-collapse: collapse;
@@ -116,75 +90,61 @@
   & thead {
     border-bottom: 2px solid var(--blog-separator);
   }
+  & :is(th, td) {
+    padding: 0.625em 0.75em;
+    border: 1px solid var(--blog-separator);
+  }
   & th {
     font-weight: 600;
     text-align: start;
-    padding: 0.625em 0.75em;
   }
-  & td {
-    padding: 0.625em 0.75em;
-  }
-  & :is(th, td) {
-    border: 1px solid var(--blog-separator);
-  }
-
-  /* Links */
   & a {
     color: var(--blog-text);
     text-decoration-color: var(--blog-accent);
     text-underline-offset: 3px;
     transition: text-decoration-color 0.15s;
+    &:hover {
+      text-decoration-color: var(--blog-text);
+    }
   }
-  & a:hover {
-    text-decoration-color: var(--blog-text);
-  }
-
-  /* GFM footnotes */
   & .footnote-ref {
     font-size: 0.7em;
     line-height: 0;
     font-weight: 600;
     margin-inline: 0.08em;
-  }
-  & .footnote-ref a {
-    text-decoration: none;
-    color: var(--blog-accent);
-  }
-  & .footnote-ref a:hover {
-    text-decoration: underline;
+    & a {
+      text-decoration: none;
+      color: var(--blog-accent);
+      &:hover {
+        text-decoration: underline;
+      }
+    }
   }
   & .footnotes {
     margin-top: 0;
     font-size: 0.875em;
     line-height: 1.7;
     color: var(--blog-muted);
-  }
-  & .footnotes .blog-hr {
-    margin-bottom: 1.25em;
-  }
-  & .footnotes ol {
-    margin: 0;
-    padding-inline-start: 1.5em;
-  }
-  & .footnotes li {
-    margin-block: 0.45em;
-    scroll-margin-top: 1.5em;
-  }
-  & .footnotes a {
-    color: var(--blog-text);
+    & .blog-hr {
+      margin-bottom: 1.25em;
+    }
+    & ol {
+      margin: 0;
+      padding-inline-start: 1.5em;
+    }
+    & li {
+      margin-block: 0.45em;
+      scroll-margin-top: 1.5em;
+    }
+    & a {
+      color: var(--blog-text);
+    }
   }
 }
 
-/*
- * ==========================================================================
- * Code block actions — copy button + language label, injected client-side
- * by <CodeBlockActions> as a portal into each <pre.blog-code-block>.
- * ==========================================================================
- */
 .blog-code-actions {
   position: absolute;
-  top: 0.5em;
-  right: 0.5em;
+  inset: 0.5em 0.5em auto auto;
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -192,8 +152,7 @@
   opacity: 0;
   transition: opacity 0.15s;
 }
-.blog-code-block:hover .blog-code-actions,
-.blog-code-block:focus-within .blog-code-actions {
+.blog-code-block:is(:hover, :focus-within) .blog-code-actions {
   opacity: 1;
 }
 .blog-code-lang {
@@ -218,8 +177,63 @@
     color 0.15s,
     border-color 0.15s,
     background-color 0.15s;
+  &:hover {
+    color: var(--blog-text);
+    border-color: var(--blog-text);
+  }
 }
-.blog-code-copy:hover {
-  color: var(--blog-text);
-  border-color: var(--blog-text);
+
+.blog-content {
+  & a {
+    color: var(--blog-text);
+    text-decoration: none;
+    background: linear-gradient(var(--blog-accent), var(--blog-accent)) 0 100% / 100% 1px no-repeat;
+    transition: background-size 0.15s ease-in-out;
+    &:hover {
+      background-size: 100% 2px;
+    }
+  }
+  & img:not(a img) {
+    cursor: pointer;
+  }
+}
+.dark .blog-content img {
+  filter: brightness(0.85) contrast(1.05);
+  transition: filter 0.2s ease-in-out;
+  &:hover {
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dark .blog-content img {
+    transition: none;
+  }
+}
+
+:is(hr.blog-hr, .blog-content hr, .prose-firefly hr) {
+  position: relative;
+  border: none;
+  border-top: 1px solid var(--blog-separator);
+  margin: 2em 0;
+  overflow: visible;
+  height: 0;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    width: 9px;
+    height: 9px;
+    background:
+      linear-gradient(to right, transparent 4px, currentColor 4px 5px, transparent 5px),
+      linear-gradient(to bottom, transparent 4px, currentColor 4px 5px, transparent 5px);
+    color: var(--blog-separator);
+    opacity: 0.85;
+  }
+  &::before {
+    left: 0;
+  }
+  &::after {
+    right: 0;
+  }
 }

@@ -1,126 +1,54 @@
-/**
- * L2 API E2E — Categories endpoints
- *
- * Covers: GET /api/categories, GET /api/categories/[slug],
- *         PUT /api/categories/reorder
- */
-const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17028";
+import { api, uid } from "./client";
 
-describe.concurrent("GET /api/categories", () => {
-  it("returns list of categories", async () => {
-    const res = await fetch(`${BASE}/api/categories`);
-    expect(res.status).toBe(200);
+describe.concurrent("Categories API", () => {
+  it("lists categories, creates+fetches by slug, and 404s unknown slug", async () => {
+    const [list, missing] = await Promise.all([
+      api.get("/api/categories"),
+      api.get("/api/categories/nonexistent-category-xyz"),
+    ]);
+    expect(list.res.status).toBe(200);
+    expect(Array.isArray(list.data)).toBe(true);
+    expect(missing.res.status).toBe(404);
 
-    const body = await res.json();
-    expect(Array.isArray(body)).toBe(true);
-  });
-});
-
-describe.concurrent("GET /api/categories/[slug]", () => {
-  it("returns 404 for non-existent slug", async () => {
-    const res = await fetch(`${BASE}/api/categories/nonexistent-category-xyz`);
-    expect(res.status).toBe(404);
-  });
-
-  it("returns a category by slug (after creating one)", async () => {
-    const slug = `e2e-cat-${Date.now()}`;
-
-    // Create via POST
-    const createRes = await fetch(`${BASE}/api/categories`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "E2E Category", slug }),
-    });
-    expect(createRes.status).toBe(201);
-
-    // Fetch by slug
-    const getRes = await fetch(`${BASE}/api/categories/${slug}`);
-    expect(getRes.status).toBe(200);
-
-    const body = await getRes.json();
-    expect(body.slug).toBe(slug);
-    expect(body.name).toBe("E2E Category");
-
-    // Cleanup
-    await fetch(`${BASE}/api/categories/${slug}`, { method: "DELETE" });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// PUT /api/categories/reorder
-// ---------------------------------------------------------------------------
-
-describe.concurrent("PUT /api/categories/reorder", () => {
-  it("returns 400 when ids is empty", async () => {
-    const res = await fetch(`${BASE}/api/categories/reorder`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: [] }),
-    });
-
-    expect(res.status).toBe(400);
+    const slug = uid("e2e-cat");
+    expect((await api.post("/api/categories", { name: "E2E Category", slug })).res.status).toBe(
+      201,
+    );
+    try {
+      const got = await api.get(`/api/categories/${slug}`);
+      expect(got.res.status).toBe(200);
+      expect(got.data).toMatchObject({ slug, name: "E2E Category" });
+    } finally {
+      await api.del(`/api/categories/${slug}`);
+    }
   });
 
-  it("returns 400 when ids is not an array", async () => {
-    const res = await fetch(`${BASE}/api/categories/reorder`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: "not-an-array" }),
-    });
+  it.each([{ ids: [] }, { ids: "not-an-array" }])(
+    "PUT /api/categories/reorder returns 400 for %o",
+    async (body) => {
+      expect((await api.put("/api/categories/reorder", body)).res.status).toBe(400);
+    },
+  );
 
-    expect(res.status).toBe(400);
-  });
-
-  it("reorders categories with valid ids", async () => {
-    // First get existing categories
-    const listRes = await fetch(`${BASE}/api/categories`);
-    const categories = await listRes.json();
-
-    if (categories.length < 2) {
-      // Create two test categories for reordering
-      const slug1 = `e2e-reorder-1-${Date.now()}`;
-      const slug2 = `e2e-reorder-2-${Date.now()}`;
-
-      await fetch(`${BASE}/api/categories`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Reorder Test 1", slug: slug1 }),
+  it("PUT /api/categories/reorder succeeds with valid category ids", async () => {
+    let categories = (await api.get("/api/categories")).data;
+    const created: string[] = [];
+    try {
+      if (categories.length < 2) {
+        for (const i of [1, 2]) {
+          const slug = uid(`e2e-reorder-${i}`);
+          await api.post("/api/categories", { name: `Reorder Test ${i}`, slug });
+          created.push(slug);
+        }
+        categories = (await api.get("/api/categories")).data;
+      }
+      const { res, data } = await api.put("/api/categories/reorder", {
+        ids: categories.map((c: { id: string }) => c.id),
       });
-      await fetch(`${BASE}/api/categories`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Reorder Test 2", slug: slug2 }),
-      });
-
-      // Re-fetch
-      const newListRes = await fetch(`${BASE}/api/categories`);
-      const newCategories = await newListRes.json();
-
-      const ids = newCategories.map((c: { id: string }) => c.id);
-      const res = await fetch(`${BASE}/api/categories/reorder`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-
       expect(res.status).toBe(200);
-
-      // Cleanup
-      await fetch(`${BASE}/api/categories/${slug1}`, { method: "DELETE" });
-      await fetch(`${BASE}/api/categories/${slug2}`, { method: "DELETE" });
-    } else {
-      // Use existing categories
-      const ids = categories.map((c: { id: string }) => c.id);
-      const res = await fetch(`${BASE}/api/categories/reorder`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-
-      expect(res.status).toBe(200);
-
-      const body = await res.json();
-      expect(body.ok).toBe(true);
+      expect(data.ok).toBe(true);
+    } finally {
+      await Promise.all(created.map((s) => api.del(`/api/categories/${s}`)));
     }
   });
 });

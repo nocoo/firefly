@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Human } from "@/models/types";
 import { normalizeHumanEmail } from "@/data/entities/human";
-import { getHumanAvatarUrl } from "@/lib/human-avatar";
+import { getHumanAvatarUrl } from "@/lib/r2-assets";
 
 export interface ProfileLookup {
   kind: "none" | "email" | "hash";

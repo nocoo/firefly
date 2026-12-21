@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { PERSON_ENTITY_ID } from "@/lib/seo";
 import { createMockDb, createMockPostWithAgent } from "./core/test-utils";
 import { invalidatePublicContent } from "./core/public-cache";
 
@@ -165,18 +166,55 @@ describe("public content reads", () => {
       { id: "comment", content: "Hello", author_email: "private@example.com" },
     ] as never);
     expect(await content.listCommentsByPost(db, "post")).toEqual([
-      { id: "comment", content: "Hello", author_email: null } as never,
-    ]);
-    vi.mocked(db.query).mockResolvedValue({
-      results: [{ slug: "post" }],
-      meta: { changes: 0, duration: 0 },
-    });
-    expect(await content.listSitemapPosts(db)).toEqual({
-      posts: [{ slug: "post" } as never],
-    });
+      { id: "comment", content: "Hello", author_email: null },
+    ] as never);
+    vi.mocked(db.query)
+      .mockResolvedValueOnce({
+        results: [{ slug: "post" }],
+        meta: { changes: 0, duration: 0 },
+      })
+      .mockResolvedValueOnce({
+        results: [{ slug: "tech" }],
+        meta: { changes: 0, duration: 0 },
+      });
+    expect(await content.listSitemapPosts(db)).toEqual({ posts: [{ slug: "post" }] } as never);
     const sql = vi.mocked(db.query).mock.calls[0][0];
     expect(sql).toContain("status = 'published'");
     expect(sql).not.toContain("content");
     expect(sql).not.toContain("*");
+    expect(await content.listSitemapCategories(db)).toEqual([{ slug: "tech" }]);
+    expect(vi.mocked(db.query).mock.calls[1][0]).toContain("FROM categories");
+  });
+
+  it("loads site identity with provided/fetched settings, human fallback, and deduplicated HTTP(S) sameAs", async () => {
+    const db = createMockDb();
+    const base = {
+      siteName: "Firefly",
+      siteTagline: "",
+      siteDescription: "",
+      defaultHumanId: "h1",
+      authorEmail: "ed@example.com",
+      twitterHandle: "",
+      socialLinks: [],
+    };
+    vi.mocked(rawHumans.getDefaultHuman).mockResolvedValue({ id: "h1", name: "Li Zheng" } as never);
+    const links = ["https://hexly.ai/", "https://github.com/nocoo", "mailto:test@example.com"].map(
+      (url) => ({ name: "L", url, brand: "web" }),
+    );
+    const { identity } = await content.loadSiteIdentity(db, {
+      ...base,
+      socialLinks: links,
+    } as never);
+    expect(rawSettings.getSiteSettings).not.toHaveBeenCalled();
+    expect(identity).toMatchObject({ siteAuthor: "Li Zheng", authorId: PERSON_ENTITY_ID });
+    expect(identity.sameAs).toContain("https://github.com/nocoo");
+    expect(identity.sameAs?.filter((u) => u === "https://hexly.ai/")).toHaveLength(1);
+    expect(identity.sameAs).not.toContain("mailto:test@example.com");
+
+    invalidatePublicContent();
+    vi.mocked(rawSettings.getSiteSettings).mockResolvedValue(base as never);
+    vi.mocked(rawHumans.getDefaultHuman).mockResolvedValue(null);
+    expect((await content.loadSiteIdentity(db)).identity.siteAuthor).toBe("Firefly");
+    expect(rawSettings.getSiteSettings).toHaveBeenCalledOnce();
   });
 });

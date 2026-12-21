@@ -1,51 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import type { Category, Tag } from "@/models/types";
 import type { MonthlyArchive } from "@/data/entities/post";
 import type { SocialLink } from "@/data/settings";
+import { useIsMobile } from "@/hooks/use-mobile";
+import type { Category, Tag } from "@/models/types";
+import type { WechatSettings } from "@/models/wechat";
 import { BlogSidebar } from "./blog-sidebar";
 import { JournalHeader } from "./journal-header";
-import type { WechatSettings } from "@/models/wechat";
 
-interface BlogLayoutClientProps {
-  categories: Category[];
-  tags: Tag[];
-  archives: MonthlyArchive[];
-  siteName: string;
-  socialLinks: SocialLink[];
-  wechat: WechatSettings;
-  children: React.ReactNode;
-}
-
-function isPostDetailRoute(pathname: string | null): boolean {
-  if (!pathname) return false;
-  return /^\/\d{4}\/\d{2}\/[^/]+$/.test(pathname) || pathname.startsWith("/preview/");
-}
-
-const MOBILE_QUERY = "(max-width: 768px)";
-const FOCUSABLE_SEL = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "summary",
-  '[tabindex]:not([tabindex="-1"])',
-].join(",");
-
-function subscribeMobile(callback: () => void): () => void {
-  const mql = window.matchMedia(MOBILE_QUERY);
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-}
-function getMobileSnapshot(): boolean {
-  return window.matchMedia(MOBILE_QUERY).matches;
-}
-function getMobileServerSnapshot(): boolean {
-  return false;
-}
+const FOCUSABLE_SEL =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 
 export function BlogLayoutClient({
   categories,
@@ -55,15 +21,20 @@ export function BlogLayoutClient({
   socialLinks,
   wechat,
   children,
-}: BlogLayoutClientProps) {
+}: {
+  categories: Category[];
+  tags: Tag[];
+  archives: MonthlyArchive[];
+  siteName: string;
+  socialLinks: SocialLink[];
+  wechat: WechatSettings;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
-  const isPostDetail = isPostDetailRoute(pathname);
-
-  const isMobile = useSyncExternalStore(
-    subscribeMobile,
-    getMobileSnapshot,
-    getMobileServerSnapshot,
+  const isPostDetail = Boolean(
+    pathname && (/^\/\d{4}\/\d{2}\/[^/]+$/.test(pathname) || pathname.startsWith("/preview/")),
   );
+  const isMobile = useIsMobile();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [trackedPath, setTrackedPath] = useState(pathname);
@@ -71,9 +42,7 @@ export function BlogLayoutClient({
     setTrackedPath(pathname);
     if (drawerOpen) setDrawerOpen(false);
   }
-  if (!isMobile && drawerOpen) {
-    setDrawerOpen(false);
-  }
+  if (!isMobile && drawerOpen) setDrawerOpen(false);
 
   const mainRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -81,73 +50,52 @@ export function BlogLayoutClient({
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
 
-  // While drawer is open: lock body scroll, Escape to close, focus into
-  // sidebar, restore focus on close, trap Tab inside sidebar, and mark
-  // every page-chrome sibling outside the dialog ancestry as inert so
-  // AT/virtual-cursor users can't reach skip-link or footer. The topbar
-  // stays interactive so the close button keeps working.
   useEffect(() => {
     if (!drawerOpen) return;
-
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const prevFocused = document.activeElement as HTMLElement | null;
     const sidebar = sidebarRef.current;
-    const toggle = toggleRef.current;
-    const header = headerRef.current;
+    const inerted: Array<[HTMLElement, boolean, string | null]> = [];
 
-    // Inert everything in <body> that doesn't contain the sidebar.
-    // Skip the backdrop and topbar — both must remain interactive so the
-    // user can dismiss the drawer.
-    const inerted: { el: HTMLElement; prevInert: boolean; prevAriaHidden: string | null }[] = [];
     if (sidebar) {
+      const skip = new Set<Node | null>([
+        mainRef.current,
+        sidebar,
+        backdropRef.current,
+        headerRef.current,
+      ]);
       const ancestors = new Set<Node>();
       for (let n: Node | null = sidebar; n; n = n.parentNode) ancestors.add(n);
-      const backdrop = backdropRef.current;
       const walk = (parent: HTMLElement) => {
-        for (const child of Array.from(parent.children)) {
-          if (!(child instanceof HTMLElement)) continue;
-          // React owns main's inert state; restoring it here would replay the
-          // open state after React has already closed the drawer.
-          if (child === mainRef.current || child === sidebar) continue;
-          if (child === backdrop) continue;
-          if (child === header) continue;
-          if (ancestors.has(child)) {
-            walk(child);
+        for (const el of Array.from(parent.children)) {
+          if (!(el instanceof HTMLElement) || skip.has(el)) continue;
+          if (ancestors.has(el)) {
+            walk(el);
             continue;
           }
-          inerted.push({
-            el: child,
-            prevInert: child.inert,
-            prevAriaHidden: child.getAttribute("aria-hidden"),
-          });
-          child.inert = true;
-          child.setAttribute("aria-hidden", "true");
+          inerted.push([el, el.inert, el.getAttribute("aria-hidden")]);
+          el.inert = true;
+          el.setAttribute("aria-hidden", "true");
         }
       };
       walk(document.body);
     }
 
-    // Move focus into the drawer
-    const firstFocusable = sidebar?.querySelector<HTMLElement>(FOCUSABLE_SEL);
-    (firstFocusable ?? sidebar)?.focus({ preventScroll: true });
+    (sidebar?.querySelector<HTMLElement>(FOCUSABLE_SEL) ?? sidebar)?.focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setDrawerOpen(false);
-        return;
+        return setDrawerOpen(false);
       }
       if (e.key !== "Tab" || !sidebar) return;
-      const items = Array.from(sidebar.querySelectorAll<HTMLElement>(FOCUSABLE_SEL))
-        // Closed details descendants can keep layout boxes; checkVisibility
-        // also excludes content hidden by the native disclosure element.
-        .filter((el) => el.checkVisibility({ visibilityProperty: true }));
+      const items = Array.from(sidebar.querySelectorAll<HTMLElement>(FOCUSABLE_SEL)).filter((el) =>
+        el.checkVisibility({ visibilityProperty: true }),
+      );
       if (items.length === 0) {
         e.preventDefault();
-        sidebar.focus({ preventScroll: true });
-        return;
+        return sidebar.focus({ preventScroll: true });
       }
-      const first = items[0];
-      const last = items[items.length - 1];
+      const [first, last] = [items[0], items[items.length - 1]];
       const active = document.activeElement as HTMLElement | null;
       if (e.shiftKey && (active === first || !sidebar.contains(active))) {
         e.preventDefault();
@@ -159,28 +107,25 @@ export function BlogLayoutClient({
     };
 
     window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    const prevOverflow = document.body.style.overflow;
+    const toggle = toggleRef.current;
     document.body.style.overflow = "hidden";
-
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-      for (const { el, prevInert, prevAriaHidden } of inerted) {
+      document.body.style.overflow = prevOverflow;
+      for (const [el, prevInert, prevAria] of inerted) {
         el.inert = prevInert;
-        if (prevAriaHidden === null) el.removeAttribute("aria-hidden");
-        else el.setAttribute("aria-hidden", prevAriaHidden);
+        if (prevAria === null) el.removeAttribute("aria-hidden");
+        else el.setAttribute("aria-hidden", prevAria);
       }
-      // Restore focus to the trigger if focus is still inside the (now-closed) drawer
       if (sidebar?.contains(document.activeElement)) {
-        (toggle ?? previouslyFocused)?.focus({ preventScroll: true });
-      } else if (previouslyFocused && document.contains(previouslyFocused)) {
-        previouslyFocused.focus({ preventScroll: true });
+        (toggle ?? prevFocused)?.focus({ preventScroll: true });
+      } else if (prevFocused && document.contains(prevFocused)) {
+        prevFocused.focus({ preventScroll: true });
       }
     };
   }, [drawerOpen]);
 
-  // <main> still gets the static inert/aria-hidden as a defense-in-depth
-  // (covers the brief gap before the effect runs).
   const mainInert = isMobile && drawerOpen;
 
   return (
@@ -196,7 +141,6 @@ export function BlogLayoutClient({
         }}
         onMenuOpen={() => setDrawerOpen(false)}
       />
-
       <div className="page-wrapper">
         <div className="blog-max-width">
           {drawerOpen && (
@@ -207,7 +151,6 @@ export function BlogLayoutClient({
               onClick={() => setDrawerOpen(false)}
             />
           )}
-
           <BlogSidebar
             ref={sidebarRef}
             categories={categories}
@@ -218,7 +161,6 @@ export function BlogLayoutClient({
             drawerOpen={drawerOpen}
             isMobile={isMobile}
           />
-
           <main
             ref={mainRef}
             id="main"

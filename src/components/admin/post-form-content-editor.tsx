@@ -1,206 +1,217 @@
 "use client";
 
-import {
-  useMemo,
-  useState,
-  useRef,
-  useCallback,
-  forwardRef,
-  useImperativeHandle,
-  useEffect,
-} from "react";
-import { renderMarkdown } from "@/models/markdown";
-import { ArticleBody } from "@/components/blog/article-body";
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { SegmentControl } from "@nocoo/basalt/components/segment-control";
 import { Textarea } from "@nocoo/basalt/components/textarea";
-import { ImageUploadZone, type UploadResult } from "./image-upload-zone";
+import { Paperclip, X } from "@nocoo/basalt/icons";
+import { ArticleBody } from "@/components/blog/article-body";
+import { renderMarkdown } from "@/models/markdown";
+import { CopyButton } from "./copy-button";
+
+export interface UploadResult {
+  id: string;
+  url: string;
+  filename: string;
+}
 
 export interface PostContentEditorHandle {
-  /** Focus + scroll the textarea that's actually visible at the current
-   *  viewport. Mobile and desktop each mount their own; this picks the one
-   *  whose `offsetParent` is non-null (visible) and falls back to the other. */
   focusVisible: () => void;
 }
 
-interface PostContentEditorProps {
-  content: string;
-  onContentChange: (next: string) => void;
-  uploadedMedia: UploadResult[];
-  onUploadedMediaChange: React.Dispatch<React.SetStateAction<UploadResult[]>>;
-  postId?: string;
-  /** Field-level error message — when set, the textareas render in error
-   *  state with `aria-invalid` and link to the error <p> via aria-describedby. */
-  error?: string | null;
-}
+export const PostContentEditor = forwardRef<
+  PostContentEditorHandle,
+  {
+    content: string;
+    onContentChange: (next: string) => void;
+    uploadedMedia: UploadResult[];
+    onUploadedMediaChange: React.Dispatch<React.SetStateAction<UploadResult[]>>;
+    postId?: string;
+    error?: string | null;
+  }
+>(function PostContentEditor(
+  { content, onContentChange, uploadedMedia, onUploadedMediaChange, postId, error },
+  ref,
+) {
+  const [previewMode, setPreviewMode] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const previewHtml = useMemo(
+    () => (previewMode && content ? renderMarkdown(content) : ""),
+    [previewMode, content],
+  );
 
-/**
- * Content editor: textarea + image upload zone, with a mobile Write/Preview tab
- * switcher and a desktop layout that delegates the preview to the right column.
- *
- * Mobile and desktop each mount a separate InputArea (only one is visible at a
- * time via Tailwind responsive utilities). The parent uses the imperative
- * `focusVisible()` handle to focus whichever one the user actually sees on save
- * errors — without it, a shared ref would clobber to the last-mounted (desktop)
- * node and mobile errors would scroll to an invisible textarea.
- */
-export const PostContentEditor = forwardRef<PostContentEditorHandle, PostContentEditorProps>(
-  function PostContentEditor(
-    { content, onContentChange, uploadedMedia, onUploadedMediaChange, postId, error },
+  useImperativeHandle(
     ref,
-  ) {
-    const [previewMode, setPreviewMode] = useState(false);
-    const previewHtml = useMemo(
-      () => (previewMode && content ? renderMarkdown(content) : ""),
-      [previewMode, content],
-    );
+    () => ({
+      focusVisible: () => {
+        setPreviewMode(false);
+        requestAnimationFrame(() => {
+          const el = textareaRef.current;
+          if (!el) return;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        });
+      },
+    }),
+    [],
+  );
 
-    const mobileRef = useRef<HTMLTextAreaElement>(null);
-    const desktopRef = useRef<HTMLTextAreaElement>(null);
-    /** When set, run focusVisible() once the mobile textarea remounts after we
-     *  flip out of preview mode. Cleared by the effect below. */
-    const pendingFocusRef = useRef(false);
+  const uploadFile = useCallback(
+    async (file: File) => {
+      setUploading(true);
+      setUploadError(null);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        if (postId) formData.append("post_id", postId);
+        const res = await fetch("/api/media", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "上传失败");
+        onUploadedMediaChange((prev) => [
+          { id: data.id, url: data.url, filename: file.name },
+          ...prev,
+        ]);
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : "上传失败");
+      } finally {
+        setUploading(false);
+      }
+    },
+    [postId, onUploadedMediaChange],
+  );
 
-    const focusTargetInputArea = useCallback(() => {
-      // `offsetParent` is null when the element (or an ancestor) is
-      // `display: none` — the canonical "is it visible?" check for hidden
-      // siblings. Prefer the visible one; fall back to whichever is mounted.
-      const candidates = [mobileRef.current, desktopRef.current];
-      const visible = candidates.find((el) => el !== null && el.offsetParent !== null);
-      const target = visible ?? candidates.find((el) => el !== null) ?? null;
-      if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      target.focus({ preventScroll: true });
-    }, []);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label
+          id="content-label"
+          htmlFor="content-desktop"
+          className="text-sm font-medium text-basalt-foreground"
+        >
+          内容 (Markdown)
+        </label>
+        <SegmentControl
+          options={[
+            { value: "write", label: "编辑" },
+            { value: "preview", label: "预览" },
+          ]}
+          value={previewMode ? "preview" : "write"}
+          onValueChange={(v) => setPreviewMode(v === "preview")}
+          className="lg:hidden"
+        />
+      </div>
 
-    useEffect(() => {
-      if (!pendingFocusRef.current) return;
-      if (previewMode) return; // still in preview — wait for the next render
-      pendingFocusRef.current = false;
-      focusTargetInputArea();
-    }, [previewMode, focusTargetInputArea]);
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        focusVisible: () => {
-          // If the mobile editor is hidden because the user is in preview mode,
-          // flip back to write first; the effect above runs focus after the
-          // textarea remounts. Without this, focusVisible() falls back to the
-          // (hidden) desktop textarea on mobile.
-          if (previewMode) {
-            pendingFocusRef.current = true;
-            setPreviewMode(false);
-            return;
-          }
-          focusTargetInputArea();
-        },
-      }),
-      [previewMode, focusTargetInputArea],
-    );
-
-    const uploadProps = postId ? { postId } : {};
-    const errorId = error ? "content-error" : undefined;
-    const editorClassName = error
-      ? "min-h-[480px] font-mono border-basalt-destructive"
-      : "min-h-[480px] font-mono";
-    const ariaInvalidProp = error ? { "aria-invalid": true as const } : {};
-    const ariaDescribedByProp = errorId ? { "aria-describedby": errorId } : {};
-
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          {/* Two labels: each htmlFor points at the textarea actually visible at
-           *  its viewport, so clicking the label always focuses the editor the
-           *  user sees. `id="content-label"` stays on the visible one so the
-           *  mobile preview pane (which has no native label) can still reference
-           *  it via aria-labelledby if we ever need to. */}
-          <label
-            id="content-label"
-            htmlFor="content-mobile"
-            className="text-sm font-medium text-basalt-foreground lg:hidden"
-          >
-            {"内容 (Markdown)"}
-          </label>
-          <label
-            htmlFor="content-desktop"
-            className="hidden text-sm font-medium text-basalt-foreground lg:block"
-          >
-            {"内容 (Markdown)"}
-          </label>
-          {/* Tab switcher — hidden on lg+ where preview is side-by-side */}
-          <SegmentControl
-            options={[
-              { value: "write", label: "编辑" },
-              { value: "preview", label: "预览" },
-            ]}
-            value={previewMode ? "preview" : "write"}
-            onValueChange={(v) => setPreviewMode(v === "preview")}
-            className="lg:hidden"
-          />
-        </div>
-
-        {/* Mobile: tab-based preview */}
-        <div className="lg:hidden">
-          {previewMode ? (
-            <div className="blog-preview-theme min-h-[480px] rounded-widget border border-basalt-border overflow-y-auto">
-              {content ? (
-                <ArticleBody html={previewHtml} />
-              ) : (
-                <p className="text-sm text-basalt-muted-foreground">{"暂无内容可预览"}</p>
-              )}
-            </div>
+      {previewMode && (
+        <div className="blog-preview-theme min-h-[480px] overflow-y-auto rounded-widget border border-basalt-border lg:hidden">
+          {content ? (
+            <ArticleBody html={previewHtml} />
           ) : (
-            <>
-              <ImageUploadZone
-                className="mb-2"
-                results={uploadedMedia}
-                onResultsChange={onUploadedMediaChange}
-                {...uploadProps}
+            <p className="text-sm text-basalt-muted-foreground">暂无内容可预览</p>
+          )}
+        </div>
+      )}
+
+      <div className={previewMode ? "hidden lg:block" : ""}>
+        <div className="mb-2">
+          <div
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const file = e.dataTransfer.files[0];
+              if (file?.type.startsWith("image/")) void uploadFile(file);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            className={`flex items-center gap-2 rounded-widget border border-dashed px-3 py-2 text-xs transition-colors ${
+              dragOver
+                ? "border-basalt-primary bg-basalt-primary/5"
+                : "border-basalt-border hover:border-basalt-muted-foreground"
+            }`}
+          >
+            <label className="cursor-pointer text-basalt-muted-foreground transition-colors hover:text-basalt-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Paperclip className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                {uploading ? "上传中..." : "上传图片"}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadFile(file);
+                  e.target.value = "";
+                }}
+                disabled={uploading}
+                className="sr-only"
               />
-              <Textarea
-                ref={mobileRef}
-                id="content-mobile"
-                value={content}
-                onChange={(e) => onContentChange(e.target.value)}
-                required
-                rows={20}
-                className={editorClassName}
-                placeholder={"使用 Markdown 编写文章内容..."}
-                {...ariaInvalidProp}
-                {...ariaDescribedByProp}
-              />
-            </>
+            </label>
+            {!uploading && <span className="text-basalt-muted-foreground/60">或拖拽上传</span>}
+          </div>
+          {uploadError && <p className="mt-1 text-xs text-basalt-destructive">{uploadError}</p>}
+          {uploadedMedia.length > 0 && (
+            <div className="mt-2 max-h-[200px] space-y-1.5 overflow-y-auto">
+              {uploadedMedia.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex items-center gap-3 rounded-widget border border-basalt-border bg-basalt-secondary/50 px-3 py-2"
+                >
+                  <img
+                    src={r.url}
+                    alt={r.filename}
+                    className="h-10 w-10 shrink-0 rounded object-cover"
+                  />
+                  <div className="flex flex-1 gap-1.5">
+                    <CopyButton
+                      text={r.url}
+                      label="复制链接"
+                      copiedLabel="已复制！"
+                      variant="ghost"
+                    />
+                    <CopyButton
+                      text={`![${r.filename}](${r.url})`}
+                      label="复制 Markdown"
+                      copiedLabel="已复制！"
+                      variant="ghost"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUploadedMediaChange((prev) => prev.filter((item) => item.id !== r.id))
+                    }
+                    className="shrink-0 rounded p-1 text-basalt-muted-foreground/60 transition-colors hover:bg-basalt-accent hover:text-basalt-foreground"
+                    aria-label="关闭"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        {/* Desktop: always show editor (preview is in right panel) */}
-        <div className="hidden lg:block">
-          <ImageUploadZone
-            className="mb-2"
-            results={uploadedMedia}
-            onResultsChange={onUploadedMediaChange}
-            {...uploadProps}
-          />
-          <Textarea
-            ref={desktopRef}
-            id="content-desktop"
-            value={content}
-            onChange={(e) => onContentChange(e.target.value)}
-            required
-            rows={20}
-            className={editorClassName}
-            placeholder={"使用 Markdown 编写文章内容..."}
-            {...ariaInvalidProp}
-            {...ariaDescribedByProp}
-          />
-        </div>
-
-        {error && (
-          <p id={errorId} className="text-xs text-basalt-destructive">
-            {error}
-          </p>
-        )}
+        <Textarea
+          ref={textareaRef}
+          id="content-desktop"
+          value={content}
+          onChange={(e) => onContentChange(e.target.value)}
+          required
+          rows={20}
+          className={`min-h-[480px] font-mono ${error ? "border-basalt-destructive" : ""}`}
+          placeholder="使用 Markdown 编写文章内容..."
+          {...(error ? { "aria-invalid": true as const, "aria-describedby": "content-error" } : {})}
+        />
       </div>
-    );
-  },
-);
+      {error && (
+        <p id="content-error" className="text-xs text-basalt-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+});

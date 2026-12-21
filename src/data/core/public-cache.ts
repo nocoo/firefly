@@ -61,8 +61,7 @@ export function readPublicContent<T>(key: readonly unknown[], load: () => Promis
       if (error !== absent) throw error;
       if (cache.epoch === epoch) {
         if (cache.missing.size >= MAX_NEGATIVE_ENTRIES) {
-          const oldest = cache.missing.keys().next().value;
-          if (oldest !== undefined) cache.missing.delete(oldest);
+          cache.missing.delete(cache.missing.keys().next().value as string);
         }
         cache.missing.set(id, Date.now() + NEGATIVE_TTL_MS);
       }
@@ -73,12 +72,6 @@ export function readPublicContent<T>(key: readonly unknown[], load: () => Promis
   return result;
 }
 
-/**
- * All copies of the Next server bundle share the generation in globalThis.
- * Changing the key also prevents an in-flight pre-write read repopulating the
- * current cache. A new process starts cold, including after a local restart.
- * ponytail: single-instance coordination; use a shared handler before scaling.
- */
 export function invalidatePublicContent(): void {
   const cache = state();
   cache.epoch = crypto.randomUUID();
@@ -88,8 +81,6 @@ export function invalidatePublicContent(): void {
   try {
     revalidateTag(TAG, { expire: 0 });
   } catch (error) {
-    // The database write has committed. Never turn cache maintenance into a
-    // failed save; the new generation already prevents stale data reuse here.
     console.error("Public content cache invalidation failed:", error);
   }
 }

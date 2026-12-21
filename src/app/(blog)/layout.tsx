@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import type { Metadata, Viewport } from "next";
 import { getDb } from "@/lib/db";
 import {
   listCategories,
@@ -8,9 +9,8 @@ import {
 } from "@/data/public-content";
 import { BlogLayoutClient } from "@/components/blog/blog-layout-client";
 import { BlogFooter } from "@/components/blog/blog-footer";
-import { JournalThemeColor } from "@/components/blog/journal-theme-color";
+import { JournalThemeColor } from "@/components/theme-color";
 import { TraksAnalytics } from "@/components/blog/traks-analytics";
-import type { Metadata, Viewport } from "next";
 import "./journal.css";
 
 export const metadata: Metadata = {
@@ -36,10 +36,6 @@ export default async function BlogLayout({ children }: { children: React.ReactNo
     getSiteSettings(db),
   ]);
 
-  // Only show categories/tags that have published posts
-  const activeCategories = categories.filter((c) => c.post_count > 0);
-  const activeTags = tags.filter((t) => t.post_count > 0);
-
   return (
     <div className="blog-shell journal-theme">
       <TraksAnalytics />
@@ -48,8 +44,8 @@ export default async function BlogLayout({ children }: { children: React.ReactNo
         跳到正文
       </a>
       <BlogLayoutClient
-        categories={activeCategories}
-        tags={activeTags}
+        categories={categories.filter((c) => c.post_count > 0)}
+        tags={tags.filter((t) => t.post_count > 0)}
         archives={archives}
         siteName={settings.siteName}
         socialLinks={settings.socialLinks}

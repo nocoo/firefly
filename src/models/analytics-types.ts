@@ -1,13 +1,3 @@
-// ---------------------------------------------------------------------------
-// Analytics response types — four-source analytics redesign
-// Pure interfaces, no runtime dependencies
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Summary endpoint response (GET /api/analytics?days=N)
-// ---------------------------------------------------------------------------
-
-/** Delta percentage: number = % change, "new" = first appearance (prev=0, curr>0), null = no data */
 export type DeltaValue = number | "new" | null;
 
 export interface AnalyticsOverview {
@@ -26,7 +16,7 @@ export interface AnalyticsOverview {
 }
 
 export interface AnalyticsDailyTrend {
-  date: string; // YYYY-MM-DD
+  date: string;
   human: number;
   search: number;
   ai: number;
@@ -41,8 +31,8 @@ export interface AnalyticsAggregates {
 
 export interface AnalyticsPeriod {
   days: number;
-  startDate: string; // YYYY-MM-DD, inclusive
-  endDate: string; // YYYY-MM-DD, inclusive (yesterday)
+  startDate: string;
+  endDate: string;
 }
 
 export interface AnalyticsSummaryResponse {
@@ -52,10 +42,6 @@ export interface AnalyticsSummaryResponse {
   period: AnalyticsPeriod;
 }
 
-// ---------------------------------------------------------------------------
-// Source detail endpoint response (GET /api/analytics/source?type=X&days=N)
-// ---------------------------------------------------------------------------
-
 export interface TopPageItem {
   path: string;
   title: string;
@@ -63,7 +49,16 @@ export interface TopPageItem {
   views: number;
 }
 
-// --- Human ---
+export interface BotCount {
+  botName: string;
+  count: number;
+}
+
+export interface BotDetailBase {
+  bots: BotCount[];
+  topPages: TopPageItem[];
+  dailyByBot: { date: string; botName: string; count: number }[];
+}
 
 export interface HumanDetailResponse {
   type: "human";
@@ -77,37 +72,20 @@ export interface HumanDetailResponse {
   recent24h: number;
 }
 
-// --- Search Engine ---
-
-export interface SearchDetailResponse {
+export interface SearchDetailResponse extends BotDetailBase {
   type: "search";
-  bots: { botName: string; count: number }[];
-  topPages: TopPageItem[];
-  dailyByBot: { date: string; botName: string; count: number }[];
-  crawlerVsPage: {
-    botName: string;
-    path: string;
-    title: string;
-    count: number;
-  }[];
+  crawlerVsPage: { botName: string; path: string; title: string; count: number }[];
 }
 
-// --- AI Bot ---
-
-export interface AiBotDetailResponse {
+export interface AiBotDetailResponse extends BotDetailBase {
   type: "ai";
-  bots: { botName: string; count: number }[];
-  topPages: TopPageItem[];
-  dailyByBot: { date: string; botName: string; count: number }[];
 }
-
-// --- Other Bot ---
 
 export interface OtherBotDetailResponse {
   type: "other";
   byCategory: { category: string; count: number }[];
-  socialBots: { botName: string; count: number }[];
-  monitorBots: { botName: string; count: number }[];
+  socialBots: BotCount[];
+  monitorBots: BotCount[];
   unknownBots: { botName: string; userAgent: string; count: number }[];
 }
 

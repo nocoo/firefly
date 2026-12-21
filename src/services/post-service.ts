@@ -1,30 +1,39 @@
-// ---------------------------------------------------------------------------
-// PostService — best-effort orchestration for post writes (D1)
-// Combines pure data primitives with cross-entity side effects.
-// Primary write failure → throw; secondary effect failure → log, return success (D6).
-// ---------------------------------------------------------------------------
-
 import type { Db } from "@/lib/db";
 import type { PostWithCategory } from "@/models/types";
 import {
-  createPost,
-  updatePost,
-  deletePost,
-  getPostById,
-  setPostTags,
+  type BatchUpdateInput,
   batchUpdatePosts,
-  refreshCategoryPostCount,
+  type CreatePostInput,
+  createPost,
+  deletePost,
+  ftsSync,
+  getPostById,
+  getPostRowid,
+  invalidatePostCaches,
   refreshAllCategoryPostCounts,
   refreshAllTagPostCounts,
-  invalidatePostCaches,
-  getPostRowid,
-  ftsSync,
+  refreshCategoryPostCount,
+  setPostTags,
+  type UpdatePostInput,
+  updatePost,
 } from "@/data/entities/post";
-import type { CreatePostInput, UpdatePostInput, BatchUpdateInput } from "@/data/entities/post";
 import { invalidateCategoryCache } from "@/data/entities/category";
 import { invalidateTagCache } from "@/data/entities/tag";
 import { getDefaultHumanIdUncached } from "@/data/entities/human";
-import { assertValidPodcastUrlInput } from "@/services/post-field-validation";
+import { validatePodcastEpisodeUrl } from "@/lib/hisfm/podcast-url";
+
+export class PostFieldValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PostFieldValidationError";
+  }
+}
+
+export function assertValidPodcastUrlInput(podcastUrl: string | null | undefined): void {
+  if (podcastUrl === undefined || podcastUrl === null) return;
+  const message = validatePodcastEpisodeUrl(podcastUrl);
+  if (message) throw new PostFieldValidationError(message);
+}
 
 export class PostAttributionError extends Error {
   constructor(message: string) {
@@ -43,58 +52,37 @@ export async function resolveCreateAttribution(
   db: Db,
   input: { humanId?: string | undefined; aiAgentId?: string | undefined },
 ): Promise<{ humanId: string | null; aiAgentId: string | null }> {
-  const hasHuman = !!input.humanId;
-  const hasAgent = !!input.aiAgentId;
-  if (hasHuman && hasAgent) {
+  if (input.humanId && input.aiAgentId) {
     throw new PostAttributionError("Cannot set both humanId and aiAgentId");
   }
-  if (hasAgent) return { humanId: null, aiAgentId: input.aiAgentId ?? null };
-  if (hasHuman) return { humanId: input.humanId ?? null, aiAgentId: null };
-  return { humanId: await requireDefaultHumanId(db), aiAgentId: null };
+  if (input.aiAgentId) return { humanId: null, aiAgentId: input.aiAgentId };
+  return { humanId: input.humanId || (await requireDefaultHumanId(db)), aiAgentId: null };
 }
 
 export async function resolveUpdateAttribution(
   db: Db,
   existing: { human_id: string | null; ai_agent_id: string | null },
-  input: {
-    humanId?: string | null | undefined;
-    aiAgentId?: string | null | undefined;
-  },
+  input: { humanId?: string | null | undefined; aiAgentId?: string | null | undefined },
 ): Promise<{ humanId: string | null; aiAgentId: string | null }> {
-  const humanSpecified = input.humanId !== undefined;
-  const agentSpecified = input.aiAgentId !== undefined;
-
-  if (humanSpecified && agentSpecified && input.humanId && input.aiAgentId) {
+  if (input.humanId && input.aiAgentId) {
     throw new PostAttributionError("Cannot set both humanId and aiAgentId");
   }
-
   let humanId = existing.human_id;
   let aiAgentId = existing.ai_agent_id;
 
-  if (agentSpecified && input.aiAgentId) {
+  if (input.aiAgentId) {
     aiAgentId = input.aiAgentId;
-    humanId = humanSpecified ? (input.humanId ?? null) : null;
-  } else if (agentSpecified && input.aiAgentId === null) {
-    aiAgentId = null;
-    humanId = humanSpecified && input.humanId ? input.humanId : await requireDefaultHumanId(db);
-  } else if (humanSpecified && input.humanId) {
+    humanId = null;
+  } else if (input.humanId) {
     humanId = input.humanId;
     aiAgentId = null;
-  } else if (humanSpecified && input.humanId === null) {
-    humanId = await requireDefaultHumanId(db);
-    aiAgentId = agentSpecified ? (input.aiAgentId ?? null) : null;
-  }
-
-  if (!humanId && !aiAgentId) {
+  } else if (input.aiAgentId === null || input.humanId === null) {
+    aiAgentId = null;
     humanId = await requireDefaultHumanId(db);
   }
-
+  if (!humanId && !aiAgentId) humanId = await requireDefaultHumanId(db);
   return { humanId, aiAgentId };
 }
-
-// ---------------------------------------------------------------------------
-// Service input types (extend entity input with orchestration fields)
-// ---------------------------------------------------------------------------
 
 export interface CreatePostServiceInput extends CreatePostInput {
   tagIds?: string[] | undefined;
@@ -104,10 +92,6 @@ export interface UpdatePostServiceInput extends UpdatePostInput {
   tagIds?: string[] | undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Best-effort helper — catches & logs secondary effect errors (D6)
-// ---------------------------------------------------------------------------
-
 async function bestEffort(label: string, fn: () => Promise<unknown>): Promise<void> {
   try {
     await fn();
@@ -116,44 +100,29 @@ async function bestEffort(label: string, fn: () => Promise<unknown>): Promise<vo
   }
 }
 
-// ---------------------------------------------------------------------------
-// PostService
-// ---------------------------------------------------------------------------
+async function refreshCategoryAndTags(db: Db, categoryId: string | null | undefined) {
+  if (categoryId) {
+    await bestEffort("refreshCategoryPostCount", () => refreshCategoryPostCount(db, categoryId));
+  }
+  await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
+  invalidateCategoryCache();
+  invalidateTagCache();
+}
 
 export const PostService = {
-  // -------------------------------------------------------------------------
-  // create — primary: createPost; secondary: tags, counts, caches
-  // -------------------------------------------------------------------------
-
   async create(db: Db, input: CreatePostServiceInput): Promise<PostWithCategory> {
     const { tagIds, ...postInput } = input;
     assertValidPodcastUrlInput(postInput.podcastUrl);
     const attribution = await resolveCreateAttribution(db, postInput);
 
-    // Primary write — throws on failure
     const post = await createPost(db, {
       ...postInput,
       humanId: attribution.humanId ?? undefined,
       aiAgentId: attribution.aiAgentId ?? undefined,
     });
 
-    // Secondary effects — best-effort
-    if (tagIds && tagIds.length > 0) {
-      await bestEffort("setPostTags", () => setPostTags(db, post.id, tagIds));
-    }
-
-    if (post.category_id) {
-      await bestEffort("refreshCategoryPostCount", () =>
-        refreshCategoryPostCount(db, post.category_id),
-      );
-    }
-
-    await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
-
-    invalidateCategoryCache();
-    invalidateTagCache();
-
-    // Best-effort FTS index sync
+    if (tagIds?.length) await bestEffort("setPostTags", () => setPostTags(db, post.id, tagIds));
+    await refreshCategoryAndTags(db, post.category_id);
     await bestEffort("ftsSync:create", () =>
       ftsSync(db, {
         action: "upsert",
@@ -163,14 +132,9 @@ export const PostService = {
         excerpt: post.excerpt ?? undefined,
       }),
     );
-
     invalidatePostCaches();
     return post;
   },
-
-  // -------------------------------------------------------------------------
-  // update — primary: updatePost; secondary: tags, counts, caches
-  // -------------------------------------------------------------------------
 
   async update(
     db: Db,
@@ -178,32 +142,25 @@ export const PostService = {
     input: UpdatePostServiceInput,
   ): Promise<PostWithCategory | null> {
     const { tagIds, ...postInput } = input;
-
-    // Fetch existing for comparison
     const existing = await getPostById(db, id);
     if (!existing) return null;
 
     assertValidPodcastUrlInput(postInput.podcastUrl);
     const attribution = await resolveUpdateAttribution(db, existing, postInput);
-
-    // Primary write — always write both attribution columns together
     const updated = await updatePost(db, id, {
       ...postInput,
       humanId: attribution.humanId,
       aiAgentId: attribution.aiAgentId,
     });
 
-    // Tags
     if (tagIds) {
       await bestEffort("setPostTags", () => setPostTags(db, id, tagIds));
       await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
       invalidateTagCache();
     }
 
-    // Category change → refresh old + new
     const categoryChanged =
       input.categoryId !== undefined && input.categoryId !== existing.category_id;
-
     if (categoryChanged) {
       await bestEffort("refreshOldCategory", () =>
         refreshCategoryPostCount(db, existing.category_id),
@@ -214,16 +171,12 @@ export const PostService = {
       invalidateCategoryCache();
     }
 
-    // Status change → refresh tag counts + archives
     const statusChanged = input.status !== undefined && input.status !== existing.status;
-
     if (statusChanged) {
       if (!tagIds) {
-        // Only refresh if not already done above
         await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
         invalidateTagCache();
       }
-      // Category counts change when status changes (published counts)
       if (!categoryChanged) {
         await bestEffort("refreshCategoryPostCount", () =>
           refreshCategoryPostCount(db, existing.category_id),
@@ -232,7 +185,6 @@ export const PostService = {
       }
     }
 
-    // Best-effort FTS index sync (re-index with latest content)
     if (updated) {
       await bestEffort("ftsSync:update", () =>
         ftsSync(db, {
@@ -244,61 +196,30 @@ export const PostService = {
         }),
       );
     }
-
     invalidatePostCaches();
     return updated;
   },
 
-  // -------------------------------------------------------------------------
-  // delete — primary: deletePost; secondary: counts, caches
-  // -------------------------------------------------------------------------
-
   async delete(db: Db, id: string): Promise<boolean> {
-    // Fetch before deletion for side effects
     const existing = await getPostById(db, id);
-
-    // Capture rowid before deletion (needed for FTS cleanup)
     const rowid = await getPostRowid(db, id);
+    if (!(await deletePost(db, id))) return false;
 
-    const deleted = await deletePost(db, id);
-    if (!deleted) return false;
-
-    // Refresh counts
-    if (existing?.category_id) {
-      await bestEffort("refreshCategoryPostCount", () =>
-        refreshCategoryPostCount(db, existing.category_id),
-      );
-    }
-
-    await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
-
-    invalidateCategoryCache();
-    invalidateTagCache();
-
-    // Best-effort FTS cleanup — rowid captured before deletion
+    await refreshCategoryAndTags(db, existing?.category_id);
     if (rowid != null) {
       await bestEffort("ftsSync:delete", () => ftsSync(db, { action: "delete", rowid }));
     }
-
     invalidatePostCaches();
     return true;
   },
 
-  // -------------------------------------------------------------------------
-  // batchUpdate — primary: batchUpdatePosts; secondary: broad refresh
-  // -------------------------------------------------------------------------
-
   async batchUpdate(db: Db, ids: string[], input: BatchUpdateInput): Promise<number> {
     const count = await batchUpdatePosts(db, ids, input);
-
-    // Broad refresh since multiple posts may span categories/tags
     await bestEffort("refreshAllCategoryPostCounts", () => refreshAllCategoryPostCounts(db));
     await bestEffort("refreshAllTagPostCounts", () => refreshAllTagPostCounts(db));
-
     invalidateCategoryCache();
     invalidateTagCache();
     invalidatePostCaches();
-
     return count;
   },
 };

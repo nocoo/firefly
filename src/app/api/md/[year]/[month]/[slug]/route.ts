@@ -4,59 +4,43 @@ import { getPostBySlug } from "@/data/public-content";
 import { SITE_URL, postPath, formatDateISO, extractYearMonth } from "@/lib/seo";
 import { PUBLIC_CONTENT_CACHE_CONTROL } from "@/lib/public-http-cache";
 
-interface Params {
-  year: string;
-  month: string;
-  slug: string;
-}
-
-export async function GET(_request: NextRequest, { params }: { params: Promise<Params> }) {
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ year: string; month: string; slug: string }> },
+) {
   const { year, month, slug } = await params;
-  const db = getDb();
-  const post = await getPostBySlug(db, slug);
+  const post = await getPostBySlug(getDb(), slug);
+  if (!post) return new NextResponse("Not found", { status: 404 });
 
-  if (!post) {
-    return new NextResponse("Not found", { status: 404 });
-  }
-
-  // Validate year/month match the published date (same logic as page.tsx)
   if (post.published_at) {
-    const { year: expectedYear, month: expectedMonth } = extractYearMonth(post.published_at);
-    if (year !== expectedYear || month !== expectedMonth) {
+    const expected = extractYearMonth(post.published_at);
+    if (year !== expected.year || month !== expected.month) {
       return new NextResponse("Not found", { status: 404 });
     }
   }
 
-  // Build markdown with metadata header
-  const lines: string[] = [];
-  lines.push(`# ${post.title}`);
-  lines.push("");
-  if (post.excerpt) {
-    lines.push(`> ${post.excerpt}`);
-    lines.push("");
-  }
+  const meta = [
+    post.published_at && `Date: ${formatDateISO(post.published_at)}`,
+    post.category_name && `Category: ${post.category_name}`,
+    `URL: ${SITE_URL}${postPath(post.slug, post.published_at)}`,
+  ].filter(Boolean);
 
-  const meta: string[] = [];
-  if (post.published_at) meta.push(`Date: ${formatDateISO(post.published_at)}`);
-  if (post.category_name) meta.push(`Category: ${post.category_name}`);
-  const url = SITE_URL + postPath(post.slug, post.published_at);
-  meta.push(`URL: ${url}`);
-  if (meta.length) {
-    lines.push(meta.join(" | "));
-    lines.push("");
-    lines.push("---");
-    lines.push("");
-  }
-
-  lines.push(post.content);
-
+  const lines = [
+    `# ${post.title}`,
+    "",
+    ...(post.excerpt ? [`> ${post.excerpt}`, ""] : []),
+    meta.join(" | "),
+    "",
+    "---",
+    "",
+    post.content,
+  ];
   const markdown = lines.join("\n");
-  const tokenEstimate = Math.ceil(markdown.length / 4);
 
   return new NextResponse(markdown, {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
-      "x-markdown-tokens": String(tokenEstimate),
+      "x-markdown-tokens": String(Math.ceil(markdown.length / 4)),
       "Cache-Control": PUBLIC_CONTENT_CACHE_CONTROL,
     },
   });

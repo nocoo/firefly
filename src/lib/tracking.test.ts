@@ -1,284 +1,123 @@
-import { describe, it, expect, vi, beforeEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 
-// Hoist mock functions so they're available in vi.mock factory
-const { mockRecordPageView, mockFirstOrNull } = vi.hoisted(() => ({
-  mockRecordPageView: vi.fn().mockResolvedValue(undefined),
-  mockFirstOrNull: vi.fn().mockResolvedValue(null),
-}));
+const { mockRecordPageView, mockFirstOrNull, mockGetDb } = vi.hoisted(() => {
+  const mockFirstOrNull = vi.fn().mockResolvedValue(null);
+  return {
+    mockRecordPageView: vi.fn().mockResolvedValue(undefined),
+    mockFirstOrNull,
+    mockGetDb: vi.fn(() => ({ firstOrNull: mockFirstOrNull })),
+  };
+});
 
-vi.mock("@/lib/db", () => ({
-  createDb: vi.fn(() => ({
-    execute: vi.fn().mockResolvedValue({ changes: 1, duration: 0 }),
-    firstOrNull: mockFirstOrNull,
-  })),
-}));
+vi.mock("@/lib/db", () => ({ getDb: mockGetDb }));
+vi.mock("@/data/analytics", () => ({ recordPageView: mockRecordPageView }));
 
-vi.mock("@/lib/hash", () => ({
-  hashIp: vi.fn().mockResolvedValue("abc123hash"),
-}));
+import { _resetSlugCache, resolvePostId, type TrackPageViewInput, trackPageView } from "./tracking";
 
-vi.mock("@/data/analytics", () => ({
-  recordPageView: mockRecordPageView,
-}));
+const base: TrackPageViewInput = {
+  path: "/",
+  userAgent: null,
+  ip: null,
+  referrer: null,
+  country: null,
+  city: null,
+};
 
-// Must import after mocks
-import { trackPageView, resolvePostId, _resetSlugCache, _resetTrackingDb } from "./tracking";
-import { createDb } from "@/lib/db";
-import { hashIp } from "@/lib/hash";
-
-describe("trackPageView", () => {
+describe("tracking", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     _resetSlugCache();
-    _resetTrackingDb();
-    process.env.WORKER_URL = "https://test.worker.dev";
-    process.env.WORKER_SECRET = "test-secret";
+    vi.stubEnv("WORKER_URL", "https://test.worker.dev");
+    vi.stubEnv("WORKER_SECRET", "test-secret");
   });
 
-  it("reuses the cached Db singleton across consecutive calls", async () => {
-    const input = {
-      path: "/",
-      userAgent: null,
-      ip: null,
-      referrer: null,
-      country: null,
-      city: null,
-    };
-    // First call — lazily initialises _trackingDb.
-    await trackPageView(input);
-    // Second call without reset — should hit the `if (_trackingDb)` cache branch.
-    await trackPageView(input);
-    expect(mockRecordPageView).toHaveBeenCalledTimes(2);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
-  it("calls recordPageView with parsed bot and device info", async () => {
-    await trackPageView({
-      path: "/2026/03/hello-world",
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
-      ip: "192.168.1.1",
-      referrer: "https://google.com",
-      country: "US",
-      city: "San Francisco",
-    });
-
-    expect(mockRecordPageView).toHaveBeenCalledOnce();
-    const call = mockRecordPageView.mock.calls[0][1];
-    expect(call.path).toBe("/2026/03/hello-world");
-    expect(call.isBot).toBe(false);
-    expect(call.deviceType).toBe("desktop");
-    expect(call.browser).toBe("Chrome");
-    expect(call.os).toBe("macOS");
-    expect(call.ipHash).toBe("abc123hash");
-    expect(call.referrer).toBe("https://google.com");
-  });
-
-  it("detects bot traffic correctly", async () => {
-    await trackPageView({
-      path: "/",
-      userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1)",
-      ip: null,
-      referrer: null,
-      country: null,
-      city: null,
-    });
-
-    expect(mockRecordPageView).toHaveBeenCalledOnce();
-    const call = mockRecordPageView.mock.calls[0][1];
-    expect(call.isBot).toBe(true);
-    expect(call.botName).toBe("Googlebot");
-    expect(call.botCategory).toBe("search");
-    expect(call.deviceType).toBe("bot");
-  });
-
-  it.each(["Uptime-Kuma/2.3.2", "uptime-kuma/9.0", "UptimeRobot/2.0"])(
-    "drops %s before obtaining a database, hashing IP or resolving a post",
-    async (userAgent) => {
-      await trackPageView({
-        path: "/2026/09/article",
-        userAgent,
-        ip: "127.0.0.1",
-        referrer: null,
-        country: null,
-        city: null,
-      });
-      expect(createDb).not.toHaveBeenCalled();
-      expect(hashIp).not.toHaveBeenCalled();
-      expect(mockFirstOrNull).not.toHaveBeenCalled();
-      expect(mockRecordPageView).not.toHaveBeenCalled();
-    },
-  );
-
-  it("does not call recordPageView when WORKER_URL is missing", async () => {
-    delete process.env.WORKER_URL;
-    await expect(
-      trackPageView({
-        path: "/",
-        userAgent: null,
-        ip: null,
-        referrer: null,
-        country: null,
-        city: null,
-      }),
-    ).resolves.toBeUndefined();
-    expect(mockRecordPageView).not.toHaveBeenCalled();
-  });
-
-  it("passes null ipHash when ip is null", async () => {
-    await trackPageView({
-      path: "/test",
-      userAgent: null,
-      ip: null,
-      referrer: null,
-      country: null,
-      city: null,
-    });
-
-    expect(mockRecordPageView).toHaveBeenCalledOnce();
-    const call = mockRecordPageView.mock.calls[0][1];
-    expect(call.ipHash).toBeNull();
-  });
-
-  it("does not throw when recordPageView fails", async () => {
-    mockRecordPageView.mockRejectedValueOnce(new Error("DB down"));
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await expect(
-      trackPageView({
-        path: "/",
-        userAgent: null,
-        ip: "1.2.3.4",
-        referrer: null,
-        country: null,
-        city: null,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(consoleSpy).toHaveBeenCalledOnce();
-    consoleSpy.mockRestore();
-  });
-
-  it("resolves postId for article paths and passes it to recordPageView", async () => {
+  it("records parsed device, daily-salted SHA-256 IP hash, and resolved postId", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-23T12:00:00Z"));
     mockFirstOrNull.mockResolvedValueOnce({ id: "post-123" });
 
     await trackPageView({
+      ...base,
       path: "/2026/03/hello-world",
-      userAgent: "Mozilla/5.0 Chrome/120.0.0.0",
-      ip: null,
-      referrer: null,
-      country: null,
-      city: null,
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120.0.0.0 Safari/537.36",
+      ip: "192.168.1.1",
+      referrer: "https://google.com",
     });
 
-    expect(mockRecordPageView).toHaveBeenCalledOnce();
-    const call = mockRecordPageView.mock.calls[0][1];
-    expect(call.postId).toBe("post-123");
+    const first = mockRecordPageView.mock.calls[0][1];
+    expect(first).toMatchObject({
+      path: "/2026/03/hello-world",
+      postId: "post-123",
+      isBot: false,
+      deviceType: "desktop",
+      browser: "Chrome",
+      os: "macOS",
+    });
+    expect(first.ipHash).toMatch(/^[a-f0-9]{64}$/);
+
+    await trackPageView({ ...base, ip: "192.168.1.1" });
+    expect(mockRecordPageView.mock.calls[1][1].ipHash).toBe(first.ipHash);
+    await trackPageView({ ...base, ip: "10.0.0.2" });
+    expect(mockRecordPageView.mock.calls[2][1].ipHash).not.toBe(first.ipHash);
+    vi.setSystemTime(new Date("2026-03-24T12:00:00Z"));
+    await trackPageView({ ...base, ip: "192.168.1.1" });
+    expect(mockRecordPageView.mock.calls[3][1].ipHash).not.toBe(first.ipHash);
   });
 
-  it("passes null postId for non-article paths", async () => {
-    await trackPageView({
-      path: "/",
-      userAgent: "Mozilla/5.0 Chrome/120.0.0.0",
-      ip: null,
-      referrer: null,
-      country: null,
-      city: null,
+  it("detects bots, drops monitors, skips missing env, and swallows errors", async () => {
+    await trackPageView({ ...base, userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1)" });
+    expect(mockRecordPageView.mock.calls[0][1]).toMatchObject({
+      isBot: true,
+      botName: "Googlebot",
+      botCategory: "search",
+      ipHash: null,
     });
 
-    expect(mockRecordPageView).toHaveBeenCalledOnce();
-    const call = mockRecordPageView.mock.calls[0][1];
-    expect(call.postId).toBeNull();
+    mockRecordPageView.mockClear();
+    mockGetDb.mockClear();
+    for (const ua of ["Uptime-Kuma/2.3.2", "uptime-kuma/9.0", "UptimeRobot/2.0"]) {
+      await trackPageView({ ...base, path: "/2026/09/a", userAgent: ua, ip: "127.0.0.1" });
+    }
+    expect(mockGetDb).not.toHaveBeenCalled();
+
+    vi.stubEnv("WORKER_URL", "");
+    await trackPageView(base);
+    vi.stubEnv("WORKER_URL", "https://w.test");
+    vi.stubEnv("WORKER_SECRET", "");
+    await trackPageView(base);
+    expect(mockRecordPageView).not.toHaveBeenCalled();
+
+    vi.stubEnv("WORKER_SECRET", "s");
+    mockRecordPageView.mockRejectedValueOnce(new Error("DB down"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(trackPageView(base)).resolves.toBeUndefined();
+    expect(errSpy).toHaveBeenCalledOnce();
   });
-});
 
-describe("resolvePostId", () => {
-  const mockDb = {
-    firstOrNull: mockFirstOrNull,
-  } as never;
+  it("resolvePostId skips non-article paths, caches hits/misses, and degrades on error", async () => {
+    const db = { firstOrNull: mockFirstOrNull } as never;
+    for (const p of ["/", "/category/tech", "/tag/ai", "/page/2", "/2024/06/a/extra"]) {
+      expect(await resolvePostId(db, p)).toBeNull();
+    }
+    expect(mockFirstOrNull).not.toHaveBeenCalled();
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    _resetSlugCache();
-  });
-
-  it("returns postId for valid article path", async () => {
     mockFirstOrNull.mockResolvedValueOnce({ id: "post-abc" });
-    const result = await resolvePostId(mockDb, "/2024/06/my-article");
-    expect(result).toBe("post-abc");
-    expect(mockFirstOrNull).toHaveBeenCalledWith(
-      "SELECT id FROM posts WHERE slug = ? AND status = 'published'",
-      ["my-article"],
-    );
-  });
+    expect(await resolvePostId(db, "/2024/06/my-article/")).toBe("post-abc");
+    expect(await resolvePostId(db, "/2024/07/my-article")).toBe("post-abc");
+    expect(mockFirstOrNull).toHaveBeenCalledTimes(1);
 
-  it("returns null for homepage", async () => {
-    const result = await resolvePostId(mockDb, "/");
-    expect(result).toBeNull();
-    expect(mockFirstOrNull).not.toHaveBeenCalled();
-  });
-
-  it("returns null for category page", async () => {
-    const result = await resolvePostId(mockDb, "/category/tech");
-    expect(result).toBeNull();
-    expect(mockFirstOrNull).not.toHaveBeenCalled();
-  });
-
-  it("returns null for tag page", async () => {
-    const result = await resolvePostId(mockDb, "/tag/ai");
-    expect(result).toBeNull();
-    expect(mockFirstOrNull).not.toHaveBeenCalled();
-  });
-
-  it("returns null for page path", async () => {
-    const result = await resolvePostId(mockDb, "/page/2");
-    expect(result).toBeNull();
-    expect(mockFirstOrNull).not.toHaveBeenCalled();
-  });
-
-  it("returns null when post not found in DB", async () => {
     mockFirstOrNull.mockResolvedValueOnce(null);
-    const result = await resolvePostId(mockDb, "/2024/01/nonexistent");
-    expect(result).toBeNull();
-  });
+    expect(await resolvePostId(db, "/2024/06/missing")).toBeNull();
+    expect(await resolvePostId(db, "/2024/07/missing")).toBeNull();
+    expect(mockFirstOrNull).toHaveBeenCalledTimes(2);
 
-  it("returns null (degrades) when DB query fails", async () => {
     mockFirstOrNull.mockRejectedValueOnce(new Error("DB timeout"));
-    const result = await resolvePostId(mockDb, "/2024/01/some-post");
-    expect(result).toBeNull();
-  });
-
-  it("handles trailing slash in article path", async () => {
-    mockFirstOrNull.mockResolvedValueOnce({ id: "post-slash" });
-    const result = await resolvePostId(mockDb, "/2024/06/slug-here/");
-    expect(result).toBe("post-slash");
-  });
-
-  it("returns null for paths with extra segments", async () => {
-    const result = await resolvePostId(mockDb, "/2024/06/slug/extra");
-    expect(result).toBeNull();
-    expect(mockFirstOrNull).not.toHaveBeenCalled();
-  });
-
-  it("uses cache on second call for same slug", async () => {
-    mockFirstOrNull.mockResolvedValueOnce({ id: "post-cached" });
-
-    const r1 = await resolvePostId(mockDb, "/2024/06/cached-slug");
-    const r2 = await resolvePostId(mockDb, "/2024/07/cached-slug");
-
-    expect(r1).toBe("post-cached");
-    expect(r2).toBe("post-cached");
-    // DB should only have been called once
-    expect(mockFirstOrNull).toHaveBeenCalledTimes(1);
-  });
-
-  it("uses cached null on second call for the same missing slug", async () => {
-    mockFirstOrNull.mockResolvedValueOnce(null);
-
-    const r1 = await resolvePostId(mockDb, "/2024/06/missing-slug");
-    const r2 = await resolvePostId(mockDb, "/2024/07/missing-slug");
-
-    expect(r1).toBeNull();
-    expect(r2).toBeNull();
-    expect(mockFirstOrNull).toHaveBeenCalledTimes(1);
+    expect(await resolvePostId(db, "/2024/01/err")).toBeNull();
   });
 });

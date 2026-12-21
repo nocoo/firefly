@@ -1,23 +1,17 @@
 @theme inline {
   --color-blog-bg: var(--blog-bg);
   --color-blog-surface: var(--blog-surface);
-  --color-blog-sidebar: var(--blog-sidebar);
   --color-blog-text: var(--blog-text);
   --color-blog-muted: var(--blog-muted);
   --color-blog-separator: var(--blog-separator);
   --color-blog-accent: var(--blog-accent);
-
-  --grid-cols-14: repeat(14, minmax(0, 1fr));
   --grid-cols-16: repeat(16, minmax(0, 1fr));
-
   --radius-card: 14px;
   --radius-widget: 10px;
-  --radius-island: 20px;
 }
 
 :root {
   color-scheme: light;
-
   --ff-sans:
     var(--font-ibm-plex-sans), "PingFang SC", "Helvetica Neue", helvetica, arial, "Microsoft YaHei",
     "Noto Sans CJK SC", sans-serif;
@@ -29,32 +23,15 @@
   --ff-body: var(--ff-sans);
   --ff-heading: var(--ff-sans);
   --ff-quote: var(--ff-sans);
-
   --header-height: 56px;
   --card-thumb-height: 200px;
-  --radius-widget: 10px;
-  --radius-island: 20px;
-
   --blog-bg: #f5f4f3;
   --blog-surface: #fafaf9;
-  --blog-sidebar: #f5f4f3;
   --blog-text: #1a1a1a;
-  --blog-text-secondary: #5c574a;
   --blog-muted: #8a8678;
   --blog-separator: #dadde2;
   --blog-accent: oklch(48% 0.23 264);
-  --blog-accent-hover: oklch(40% 0.23 264);
-  --blog-accent-theme: #1348dc;
   --blog-code-bg: #efeeec;
-
-  --blog-layout-max: 1500px;
-  --blog-sidebar-w: 320px;
-  --blog-content-list-max: 1180px;
-  --blog-content-post-max: 936px;
-  --blog-content-padding: 3rem;
-  --blog-topbar-h: 2.75rem;
-  --blog-topbar-offset: calc(var(--blog-topbar-h) + env(safe-area-inset-top, 0px));
-
   --tag-1-bg: #ede8e1;
   --tag-1-fg: #6b5d4f;
   --tag-2-bg: #e3ebe8;
@@ -75,19 +52,13 @@
 
 .dark {
   color-scheme: dark;
-
   --blog-bg: hsl(218 13% 7.5%);
   --blog-surface: #121316;
-  --blog-sidebar: hsl(218 13% 7.5%);
   --blog-text: #e5e7eb;
-  --blog-text-secondary: #b3b8c2;
   --blog-muted: #9ca3af;
   --blog-separator: color-mix(in oklab, #6a7282 22%, transparent);
   --blog-accent: color-mix(in oklch, oklch(48% 0.23 264) 60%, white);
-  --blog-accent-hover: color-mix(in oklch, oklch(48% 0.23 264) 75%, white);
-  --blog-accent-theme: #6f98f0;
   --blog-code-bg: #1c1d22;
-
   --tag-1-bg: #3d3830;
   --tag-1-fg: #c8bfa8;
   --tag-2-bg: #303a36;
@@ -111,13 +82,11 @@
   --ff-heading: var(--ff-kai);
   --ff-quote: var(--ff-kai);
 }
-
 [data-font-style="serif"] {
   --ff-body: var(--ff-serif);
   --ff-heading: var(--ff-serif);
   --ff-quote: var(--ff-serif);
 }
-
 [data-font-style="sans"] {
   --ff-body: var(--ff-sans);
   --ff-heading: var(--ff-sans);

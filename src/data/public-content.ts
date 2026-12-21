@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db";
+import { PERSON_ENTITY_ID, type SiteIdentity } from "@/lib/seo";
 import type { Category, Human, PostWithAgent } from "@/models/types";
 import { readPublicContent } from "./core/public-cache";
 import * as posts from "./entities/post";
@@ -130,4 +131,34 @@ export function listSitemapPosts(db: Db) {
     );
     return { posts: results };
   });
+}
+
+const OWNER_PROFILES = [
+  "https://lizheng.me/",
+  "https://lizheng.dev/",
+  "https://lizheng.blog/",
+  "https://his.fm/",
+  "https://hexly.ai/",
+];
+
+export async function loadSiteIdentity(
+  db: Db,
+  provided?: settings.SiteSettings,
+): Promise<{ settings: settings.SiteSettings; identity: SiteIdentity }> {
+  const resolved = provided ?? (await getSiteSettings(db));
+  const human = await getDefaultHuman(db, resolved.defaultHumanId);
+  const socialUrls = resolved.socialLinks.map((l) => l.url).filter((u) => /^https?:\/\//i.test(u));
+  return {
+    settings: resolved,
+    identity: {
+      siteName: resolved.siteName,
+      siteTagline: resolved.siteTagline,
+      siteDescription: resolved.siteDescription,
+      siteAuthor: human?.name ?? resolved.siteName,
+      authorEmail: resolved.authorEmail,
+      twitterHandle: resolved.twitterHandle,
+      authorId: PERSON_ENTITY_ID,
+      sameAs: [...new Set([...OWNER_PROFILES, ...socialUrls])],
+    },
+  };
 }

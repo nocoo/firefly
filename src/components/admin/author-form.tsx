@@ -1,22 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Upload, User, X } from "@nocoo/basalt/icons";
-import { toast } from "@nocoo/basalt/components/toast";
-import type { Human } from "@/models/types";
 import { Button } from "@nocoo/basalt/components/button";
-import { AdminPageHeader } from "./page-header";
+import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
 import { Textarea } from "@nocoo/basalt/components/textarea";
+import { toast } from "@nocoo/basalt/components/toast";
+import { slugify } from "@/models/post";
+import type { Human } from "@/models/types";
+import { AvatarUploader } from "./avatar-uploader";
+import { AdminPageHeader } from "./page-header";
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+const toAsciiSlug = (s: string) =>
+  slugify(s)
+    .replace(/[^a-z0-9-]/g, "")
     .slice(0, 64);
-}
 
 export function AuthorForm({
   author,
@@ -27,7 +26,6 @@ export function AuthorForm({
 }) {
   const router = useRouter();
   const isNew = !author;
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(author?.name ?? "");
   const [slug, setSlug] = useState(author?.slug ?? "");
@@ -35,15 +33,12 @@ export function AuthorForm({
   const [email, setEmail] = useState(author?.email ?? "");
   const [profilePublic, setProfilePublic] = useState(author?.profile_public === 1);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl);
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(!!author);
+  const [slugEdited, setSlugEdited] = useState(Boolean(author));
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (!slugManuallyEdited && !author) {
-      setSlug(slugify(name));
-    }
-  }, [name, slugManuallyEdited, author]);
+    if (!slugEdited && !author) setSlug(toAsciiSlug(name));
+  }, [name, slugEdited, author]);
 
   const handleSave = async () => {
     if (!name.trim()) return toast.danger("请输入名称");
@@ -51,19 +46,16 @@ export function AuthorForm({
 
     setSaving(true);
     try {
-      const body = {
-        name: name.trim(),
-        slug: slug.trim(),
-        description: description.trim() || null,
-        email: email.trim() || null,
-        profile_public: profilePublic,
-      };
-      const url = isNew ? "/api/admin/authors" : `/api/admin/authors/${author.id}`;
-      const method = isNew ? "POST" : "PATCH";
-      const res = await fetch(url, {
-        method,
+      const res = await fetch(isNew ? "/api/admin/authors" : `/api/admin/authors/${author.id}`, {
+        method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          name: name.trim(),
+          slug: slug.trim(),
+          description: description.trim() || null,
+          email: email.trim() || null,
+          profile_public: profilePublic,
+        }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -78,52 +70,6 @@ export function AuthorForm({
     }
   };
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!author) return;
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch(`/api/admin/authors/${author.id}/avatar`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "上传失败");
-      }
-      const data = await res.json();
-      setAvatarUrl(data.urls?.[80] ?? data.urls?.[128] ?? null);
-      toast.success("头像已更新");
-      router.refresh();
-    } catch (error) {
-      toast.danger(error instanceof Error ? error.message : "上传失败");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const handleRemoveAvatar = async () => {
-    if (!author) return;
-    setUploading(true);
-    try {
-      const res = await fetch(`/api/admin/authors/${author.id}/avatar`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("删除头像失败");
-      setAvatarUrl(null);
-      toast.success("头像已删除");
-      router.refresh();
-    } catch (error) {
-      toast.danger(error instanceof Error ? error.message : "删除头像失败");
-    } finally {
-      setUploading(false);
-    }
-  };
-
   return (
     <div className="max-w-xl space-y-6">
       <AdminPageHeader
@@ -135,74 +81,35 @@ export function AuthorForm({
         backLabel="返回作者"
       />
 
-      {!isNew && (
-        <div className="flex items-center gap-4">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="h-16 w-16 rounded-full object-cover" />
-          ) : (
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-basalt-secondary text-basalt-muted-foreground">
-              <User className="h-6 w-6" />
-            </span>
-          )}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {uploading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Upload className="mr-2 h-4 w-4" />
-              )}
-              上传头像
-            </Button>
-            {avatarUrl && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={uploading}
-                onClick={handleRemoveAvatar}
-              >
-                <X className="mr-2 h-4 w-4" />
-                移除
-              </Button>
-            )}
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleUpload}
-          />
-        </div>
+      {!isNew && author && (
+        <AvatarUploader
+          endpoint={`/api/admin/authors/${author.id}/avatar`}
+          name={name}
+          avatarUrl={avatarUrl}
+          onAvatarChange={setAvatarUrl}
+          shape="circle"
+        />
       )}
 
       <div className="space-y-4">
-        <div className="space-y-1">
-          <label className="text-sm font-medium">名称</label>
+        <Field label="名称">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">标识</label>
+        </Field>
+        <Field label="标识">
           <Input
             value={slug}
             onChange={(e) => {
-              setSlugManuallyEdited(true);
-              setSlug(slugify(e.target.value));
+              setSlugEdited(true);
+              setSlug(toAsciiSlug(e.target.value));
             }}
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">描述</label>
+        </Field>
+        <Field label="描述">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">邮箱</label>
+        </Field>
+        <Field label="邮箱">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
+        </Field>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -214,11 +121,10 @@ export function AuthorForm({
       </div>
 
       <div className="flex gap-3">
-        <Button type="button" disabled={saving} onClick={handleSave}>
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        <Button disabled={saving} loading={saving} onClick={handleSave}>
           {isNew ? "创建" : "保存"}
         </Button>
-        <Button type="button" variant="secondary" onClick={() => router.push("/admin/authors")}>
+        <Button variant="secondary" onClick={() => router.push("/admin/authors")}>
           取消
         </Button>
       </div>

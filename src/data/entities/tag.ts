@@ -1,13 +1,5 @@
-// ---------------------------------------------------------------------------
-// Tag entity — thin wrapper over taxonomy factory
-// ---------------------------------------------------------------------------
-
 import type { Tag } from "@/models/types";
 import { createTaxonomyEntity } from "@/data/core/taxonomy-factory";
-
-// ---------------------------------------------------------------------------
-// Input types (D5: camelCase)
-// ---------------------------------------------------------------------------
 
 export interface CreateTagInput {
   name: string;
@@ -19,32 +11,15 @@ export interface UpdateTagInput {
   slug?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Entity instance
-// ---------------------------------------------------------------------------
-
 const entity = createTaxonomyEntity<Tag, CreateTagInput, UpdateTagInput>({
   table: "tags",
   entityName: "Tag",
-  fields: {
-    name: { column: "name" },
-    slug: { column: "slug" },
-  },
+  fields: { name: "name", slug: "slug" },
   orderBy: "name ASC",
   cacheTtl: 5 * 60 * 1000,
   insertColumns: ["id", "name", "slug", "created_at", "updated_at"],
-  buildInsertParams: (id: string, input: CreateTagInput, now: number) => [
-    id,
-    input.name,
-    input.slug,
-    now,
-    now,
-  ],
+  buildInsertParams: (id, input, now) => [id, input.name, input.slug, now, now],
 });
-
-// ---------------------------------------------------------------------------
-// Re-exports (zero consumer changes)
-// ---------------------------------------------------------------------------
 
 export const listTags = entity.list;
 export const getTagBySlug = entity.getBySlug;

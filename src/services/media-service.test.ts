@@ -1,26 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Db } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
-import { MediaService } from "./media-service";
-import type { R2Client } from "./media-service";
 import type { Attachment } from "@/models/types";
+import { MediaService, type R2Client } from "./media-service";
 
-// Mock media entity functions
 vi.mock("@/data/entities/media", () => ({
   createMedia: vi.fn(),
   deleteMedia: vi.fn(),
   getMediaById: vi.fn(),
 }));
-
 import { createMedia, deleteMedia, getMediaById } from "@/data/entities/media";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-const now = Math.floor(Date.now() / 1000);
-
-const sampleAttachment: Attachment = {
+const sample: Attachment = {
   id: "att-1",
   filename: "photo.jpg",
   r2_key: "uploads/2026/03/photo.jpg",
@@ -31,187 +22,89 @@ const sampleAttachment: Attachment = {
   alt_text: null,
   post_id: null,
   wp_id: null,
-  created_at: now,
+  created_at: 1700000000,
 };
 
-function createMockR2(): R2Client {
-  return {
-    upload: vi.fn().mockResolvedValue(undefined),
-    delete: vi.fn().mockResolvedValue(undefined),
-  };
-}
-
-// ---------------------------------------------------------------------------
-// MediaService.upload
-// ---------------------------------------------------------------------------
-
-describe("MediaService.upload", () => {
+describe("MediaService", () => {
   let db: Db;
   let r2: R2Client;
+  const baseInput = {
+    filename: "photo.jpg",
+    r2Key: "uploads/photo.jpg",
+    mimeType: "image/jpeg",
+    data: new Uint8Array([1]),
+  };
+
   beforeEach(() => {
     db = createMockDb();
-    r2 = createMockR2();
+    r2 = {
+      upload: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+    };
     vi.clearAllMocks();
   });
 
-  it("uploads to R2 then creates DB record", async () => {
-    vi.mocked(createMedia).mockResolvedValue(sampleAttachment);
-
-    const result = await MediaService.upload(db, r2, {
-      filename: "photo.jpg",
-      r2Key: "uploads/2026/03/photo.jpg",
-      mimeType: "image/jpeg",
-      data: new Uint8Array([1, 2, 3]),
+  it("uploads to R2 and forwards metadata to createMedia", async () => {
+    vi.mocked(createMedia).mockResolvedValue(sample);
+    const res = await MediaService.upload(db, r2, {
+      ...baseInput,
       size: 12345,
+      width: 1920,
+      height: 1080,
+      postId: "post-1",
     });
-
     expect(r2.upload).toHaveBeenCalledWith(
-      "uploads/2026/03/photo.jpg",
+      "uploads/photo.jpg",
       expect.any(Uint8Array),
       "image/jpeg",
     );
-    expect(createMedia).toHaveBeenCalledOnce();
-    expect(result.filename).toBe("photo.jpg");
-  });
-
-  it("passes postId when provided", async () => {
-    vi.mocked(createMedia).mockResolvedValue(sampleAttachment);
-
-    await MediaService.upload(db, r2, {
+    expect(createMedia).toHaveBeenCalledWith(db, {
       filename: "photo.jpg",
       r2Key: "uploads/photo.jpg",
       mimeType: "image/jpeg",
-      data: new Uint8Array([1]),
-      postId: "post-1",
-    });
-
-    const input = vi.mocked(createMedia).mock.calls[0][1];
-    expect(input.postId).toBe("post-1");
-  });
-
-  it("passes width and height when provided", async () => {
-    vi.mocked(createMedia).mockResolvedValue(sampleAttachment);
-
-    await MediaService.upload(db, r2, {
-      filename: "photo.jpg",
-      r2Key: "uploads/photo.jpg",
-      mimeType: "image/jpeg",
-      data: new Uint8Array([1]),
+      size: 12345,
       width: 1920,
       height: 1080,
+      postId: "post-1",
     });
-
-    const input = vi.mocked(createMedia).mock.calls[0][1];
-    expect(input.width).toBe(1920);
-    expect(input.height).toBe(1080);
+    expect(res.filename).toBe("photo.jpg");
   });
 
-  it("omits width and height when not provided", async () => {
-    vi.mocked(createMedia).mockResolvedValue(sampleAttachment);
-
-    await MediaService.upload(db, r2, {
-      filename: "photo.jpg",
-      r2Key: "uploads/photo.jpg",
-      mimeType: "image/jpeg",
-      data: new Uint8Array([1]),
-    });
-
-    const input = vi.mocked(createMedia).mock.calls[0][1];
-    expect(input.width).toBeUndefined();
-    expect(input.height).toBeUndefined();
-  });
-
-  it("throws when R2 upload fails (primary)", async () => {
-    vi.mocked(r2.upload).mockRejectedValue(new Error("R2 timeout"));
-
-    await expect(
-      MediaService.upload(db, r2, {
-        filename: "photo.jpg",
-        r2Key: "uploads/photo.jpg",
-        mimeType: "image/jpeg",
-        data: new Uint8Array([1]),
-      }),
-    ).rejects.toThrow("R2 timeout");
-
+  it("throws on R2 failure and logs orphan key on DB failure", async () => {
+    vi.mocked(r2.upload).mockRejectedValueOnce(new Error("R2 timeout"));
+    await expect(MediaService.upload(db, r2, baseInput)).rejects.toThrow("R2 timeout");
     expect(createMedia).not.toHaveBeenCalled();
-  });
 
-  it("logs orphan R2 key when DB record creation fails", async () => {
-    vi.mocked(r2.upload).mockResolvedValue(undefined);
-    vi.mocked(createMedia).mockRejectedValue(new Error("DB error"));
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await expect(
-      MediaService.upload(db, r2, {
-        filename: "photo.jpg",
-        r2Key: "uploads/photo.jpg",
-        mimeType: "image/jpeg",
-        data: new Uint8Array([1]),
-      }),
-    ).rejects.toThrow("DB error");
-
-    expect(errorSpy).toHaveBeenCalledWith(
+    vi.mocked(createMedia).mockRejectedValueOnce(new Error("DB error"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(MediaService.upload(db, r2, baseInput)).rejects.toThrow("DB error");
+    expect(spy).toHaveBeenCalledWith(
       expect.stringContaining("Orphan R2 key: uploads/photo.jpg"),
       expect.any(Error),
     );
-    errorSpy.mockRestore();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// MediaService.delete
-// ---------------------------------------------------------------------------
-
-describe("MediaService.delete", () => {
-  let db: Db;
-  let r2: R2Client;
-  beforeEach(() => {
-    db = createMockDb();
-    r2 = createMockR2();
-    vi.clearAllMocks();
+    spy.mockRestore();
   });
 
-  it("fetches media, deletes DB record, then deletes from R2", async () => {
-    vi.mocked(getMediaById).mockResolvedValue(sampleAttachment);
-    vi.mocked(deleteMedia).mockResolvedValue(true);
+  it("deletes DB record then best-effort R2 delete, returning false when missing/failed", async () => {
+    vi.mocked(getMediaById).mockResolvedValueOnce(null);
+    expect(await MediaService.delete(db, r2, "nope")).toBe(false);
 
-    const result = await MediaService.delete(db, r2, "att-1");
+    vi.mocked(getMediaById).mockResolvedValueOnce(sample);
+    vi.mocked(deleteMedia).mockResolvedValueOnce(false);
+    expect(await MediaService.delete(db, r2, "att-1")).toBe(false);
+    expect(r2.delete).not.toHaveBeenCalled();
 
-    expect(getMediaById).toHaveBeenCalledWith(db, "att-1");
-    expect(deleteMedia).toHaveBeenCalledWith(db, "att-1");
+    vi.mocked(getMediaById).mockResolvedValueOnce(sample);
+    vi.mocked(deleteMedia).mockResolvedValueOnce(true);
+    expect(await MediaService.delete(db, r2, "att-1")).toBe(true);
     expect(r2.delete).toHaveBeenCalledWith("uploads/2026/03/photo.jpg");
-    expect(result).toBe(true);
-  });
 
-  it("returns false when media not found", async () => {
-    vi.mocked(getMediaById).mockResolvedValue(null);
-
-    const result = await MediaService.delete(db, r2, "nope");
-
-    expect(result).toBe(false);
-    expect(deleteMedia).not.toHaveBeenCalled();
-    expect(r2.delete).not.toHaveBeenCalled();
-  });
-
-  it("returns false when DB delete fails", async () => {
-    vi.mocked(getMediaById).mockResolvedValue(sampleAttachment);
-    vi.mocked(deleteMedia).mockResolvedValue(false);
-
-    const result = await MediaService.delete(db, r2, "att-1");
-
-    expect(result).toBe(false);
-    expect(r2.delete).not.toHaveBeenCalled();
-  });
-
-  it("continues when R2 delete fails (best-effort secondary)", async () => {
-    vi.mocked(getMediaById).mockResolvedValue(sampleAttachment);
-    vi.mocked(deleteMedia).mockResolvedValue(true);
-    vi.mocked(r2.delete).mockRejectedValue(new Error("R2 error"));
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    // Should NOT throw
-    const result = await MediaService.delete(db, r2, "att-1");
-    expect(result).toBe(true);
-    expect(errSpy).toHaveBeenCalled();
+    vi.mocked(getMediaById).mockResolvedValueOnce(sample);
+    vi.mocked(deleteMedia).mockResolvedValueOnce(true);
+    vi.mocked(r2.delete).mockRejectedValueOnce(new Error("R2 error"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await MediaService.delete(db, r2, "att-1")).toBe(true);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

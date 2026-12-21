@@ -1,29 +1,23 @@
-import type { NextRequest } from "next/server";
-import { jsonResponse, errorResponse } from "@/lib/api";
+import { jsonResponse, errorResponse, withApi } from "@/lib/api";
 import { unfurlUrl, UnfurlError } from "@/services/unfurl";
 
-// POST /api/unfurl — unfurl a URL and return raw OG metadata
-export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as { url?: string };
-
-    if (!body.url?.trim()) {
-      return errorResponse("url is required");
-    }
-
-    const url = body.url.trim();
+export const POST = withApi(
+  async (request) => {
+    const { url: rawUrl } = (await request.json()) as { url?: string };
+    const url = rawUrl?.trim();
+    if (!url) return errorResponse("url is required");
 
     const raw = await unfurlUrl(url);
-
-    const title = raw.ogTitle ?? raw.pageTitle ?? new URL(url).hostname;
-    const description = raw.ogDescription ?? "";
-    const image = raw.ogImage ?? raw.readmeImage ?? null;
-
-    return jsonResponse({ url, title, description, image, bodyText: raw.bodyText });
-  } catch (error) {
-    if (error instanceof UnfurlError) {
-      return errorResponse(error.message, error.statusCode);
-    }
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
-}
+    return jsonResponse({
+      url,
+      title: raw.ogTitle ?? raw.pageTitle ?? new URL(url).hostname,
+      description: raw.ogDescription ?? "",
+      image: raw.ogImage ?? raw.readmeImage ?? null,
+      bodyText: raw.bodyText,
+    });
+  },
+  {
+    onError: (err) =>
+      err instanceof UnfurlError ? errorResponse(err.message, err.statusCode) : null,
+  },
+);

@@ -1,33 +1,32 @@
-import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Calendar, User } from "@/components/icons/basalt";
-import type { PostWithAgent } from "@/models/types";
-import { postPath, formatDateDisplay } from "@/lib/seo";
-import { sanitizeSnippet } from "@/lib/sanitize-snippet";
+import Link from "next/link";
 import { FEATURED_IMAGE_SIZES } from "@/components/blog/featured-image";
+import { ArrowRight, Calendar, User } from "@/components/icons/basalt";
+import { sanitizeSnippet } from "@/lib/sanitize-snippet";
+import { formatDateDisplay, postPath } from "@/lib/seo";
+import type { PostWithAgent } from "@/models/types";
 
 export interface PostCardAuthor {
   name: string;
   avatarUrl: string | null;
 }
 
-interface PostCardProps {
+export function PostCard({
+  post,
+  author,
+  priority,
+  snippet,
+}: {
   post: PostWithAgent;
-  /** Author info for the byline (name + optional avatar) */
   author?: PostCardAuthor;
-  /** Mark the featured image as high-priority (LCP) */
   priority?: boolean;
-  /** FTS5 HTML snippet with <mark> tags — overrides excerpt when provided */
   snippet?: string;
-}
-
-export function PostCard({ post, author, priority, snippet }: PostCardProps) {
+}) {
   const href = postPath(post.slug, post.published_at);
   const date = post.published_at ? formatDateDisplay(post.published_at) : "草稿";
 
   return (
     <article className="blog-entry">
-      {/* Post title */}
       <h2 className="blog-entry-title text-lg font-semibold leading-snug tracking-tight md:text-xl">
         <Link
           href={href}
@@ -38,7 +37,6 @@ export function PostCard({ post, author, priority, snippet }: PostCardProps) {
         </Link>
       </h2>
 
-      {/* Byline */}
       <div className="blog-byline">
         <span className="blog-byline-item">
           <Calendar className="blog-byline-icon" />
@@ -67,7 +65,6 @@ export function PostCard({ post, author, priority, snippet }: PostCardProps) {
         )}
       </div>
 
-      {/* Featured image */}
       {post.featured_image && (
         <div className="blog-featured-image">
           <Link href={href} prefetch={false} className="absolute inset-0" aria-label={post.title}>
@@ -83,21 +80,18 @@ export function PostCard({ post, author, priority, snippet }: PostCardProps) {
         </div>
       )}
 
-      {/* Excerpt — snippet overrides when provided */}
-      {(snippet || post.excerpt) &&
-        (snippet ? (
-          <p
-            className="blog-entry-excerpt mt-3 text-base leading-relaxed text-blog-text"
-            // eslint-disable-next-line react/no-danger -- search snippet sanitized via sanitizeSnippet()
-            dangerouslySetInnerHTML={{ __html: sanitizeSnippet(snippet) }}
-          />
-        ) : (
-          <p className="blog-entry-excerpt mt-3 text-base leading-relaxed text-blog-text">
-            {post.excerpt}
-          </p>
-        ))}
+      {snippet ? (
+        <p
+          className="blog-entry-excerpt mt-3 text-base leading-relaxed text-blog-text"
+          // eslint-disable-next-line react/no-danger -- search snippet sanitized via sanitizeSnippet()
+          dangerouslySetInnerHTML={{ __html: sanitizeSnippet(snippet) }}
+        />
+      ) : post.excerpt ? (
+        <p className="blog-entry-excerpt mt-3 text-base leading-relaxed text-blog-text">
+          {post.excerpt}
+        </p>
+      ) : null}
 
-      {/* Continue reading link */}
       {(snippet || post.excerpt) && (
         <Link
           href={href}

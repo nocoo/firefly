@@ -1,11 +1,29 @@
 import { describe, it, expect } from "bun:test";
-import { fixtureEp03Published } from "@/lib/hisfm/fixtures";
+import type { HisFmPublishedCard } from "@/lib/hisfm/card-schema";
 import {
   buildPodcastPlayerViewModel,
   clampProgress,
   formatPlaybackTime,
   nextPlaybackSpeed,
 } from "./podcast-player-vm";
+
+function sampleCard(): HisFmPublishedCard {
+  return {
+    v: 1,
+    status: "published",
+    page_url: "https://his.fm/episodes/manager-notes/what-the-reorg-did-not-write",
+    title: "这次 reorg 没写到的那一层",
+    description: "样本描述",
+    show: "his.fm",
+    column: "主理人手札",
+    episode_label: "主理人手札 EP.03",
+    published_at: "2026-10-21T22:49:32.000Z",
+    cover: { url: "https://f.no.mt/cover.png", width: 1400, height: 1400 },
+    theme: { name: "雾林来信", accent: "#A6AF94", ink: "#263C35", paper: "#ECEBE1" },
+    duration: 558,
+    audio: { url: "https://f.no.mt/audio.mp3", mime: "audio/mpeg", bytes: 8931500 },
+  };
+}
 
 describe("podcast-player-vm", () => {
   it("formats durations including hours and invalid values", () => {
@@ -37,7 +55,7 @@ describe("podcast-player-vm", () => {
   });
 
   it("keeps only playback and accessible episode metadata", () => {
-    const card = fixtureEp03Published();
+    const card = sampleCard();
     expect(buildPodcastPlayerViewModel(card)).toEqual({
       episodePageUrl: card.page_url,
       title: card.title,
@@ -51,7 +69,7 @@ describe("podcast-player-vm", () => {
   });
 
   it("retains the episode link without audio", () => {
-    const { audio: _audio, ...card } = fixtureEp03Published();
+    const { audio: _audio, ...card } = sampleCard();
     expect(buildPodcastPlayerViewModel(card).audio).toBeNull();
     expect(
       buildPodcastPlayerViewModel({ ...card, audio: { url: "", mime: "audio/mpeg" } }).audio,
@@ -63,7 +81,7 @@ describe("podcast-player-vm", () => {
   });
 
   it("uses an unknown label until media metadata supplies the duration", () => {
-    const { duration: _duration, ...card } = fixtureEp03Published();
+    const { duration: _duration, ...card } = sampleCard();
     expect(buildPodcastPlayerViewModel(card).audio?.durationLabel).toBe("--:--");
     expect(buildPodcastPlayerViewModel({ ...card, duration: 0 }).audio?.durationSeconds).toBe(0);
   });

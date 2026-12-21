@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// AI Agent prompt generator — Chinese MCP connection instructions
-// ---------------------------------------------------------------------------
-
 export interface AgentPromptInput {
   agentName: string;
   agentId: string;
@@ -9,14 +5,6 @@ export interface AgentPromptInput {
   mcpUrl: string;
 }
 
-/**
- * Generate a Chinese-language prompt explaining how an AI agent should
- * connect to the Firefly MCP server and what operations are available.
- *
- * This prompt is shown after agent creation and should be copied by the admin
- * to configure their AI agent. The admin must obtain an OAuth token with
- * "author" scope separately.
- */
 export function generateAgentPrompt(input: AgentPromptInput): string {
   return `# ${input.agentName} MCP 连接指南
 

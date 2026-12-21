@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Category Entity Definition
-// ---------------------------------------------------------------------------
-
 import { z } from "zod";
 import {
   listCategories,
@@ -12,7 +8,7 @@ import {
   deleteCategory,
 } from "@/data/entities/category";
 import type { Category } from "@/models/types";
-import type { EntityConfig } from "../framework/types";
+import { renameKeys, type EntityConfig } from "../framework";
 
 export const categoryEntity: EntityConfig<Category> = {
   name: "category",
@@ -41,18 +37,8 @@ export const categoryEntity: EntityConfig<Category> = {
     },
   },
   hooks: {
-    mapCreateInput: (args) => {
-      const { sort_order, ...rest } = args;
-      return { ...rest, ...(sort_order !== undefined && { sortOrder: sort_order }) };
-    },
-    mapUpdateInput: (args) => {
-      const { new_slug, sort_order, ...rest } = args;
-      return {
-        ...rest,
-        ...(new_slug !== undefined && { slug: new_slug }),
-        ...(sort_order !== undefined && { sortOrder: sort_order }),
-      };
-    },
+    mapCreateInput: (args) => renameKeys(args, { sort_order: "sortOrder" }),
+    mapUpdateInput: (args) => renameKeys(args, { new_slug: "slug", sort_order: "sortOrder" }),
   },
   descriptions: {
     list: "List all categories ordered by sort_order then name.",

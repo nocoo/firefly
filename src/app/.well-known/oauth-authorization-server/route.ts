@@ -1,4 +1,4 @@
-import { getOAuthMetadata } from "@/lib/mcp/oauth";
+import { getOAuthMetadata } from "@/lib/mcp/auth";
 import { jsonResponse } from "@/lib/api";
 
 export function GET() {

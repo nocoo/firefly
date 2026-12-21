@@ -1,175 +1,72 @@
-import type { NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { jsonResponse, errorResponse, notFoundResponse } from "@/lib/api";
+import { jsonResponse, errorResponse, notFoundResponse, withApi } from "@/lib/api";
 import {
   getAiAgentById,
   getAiAgentBySlug,
   updateAiAgent,
   deleteAiAgent,
-  type UpdateAiAgentInput,
 } from "@/data/entities/ai-agent";
 import { getCategoryById } from "@/data/entities/category";
+import { parseIdentityFields } from "@/app/api/_lib/identity";
 
-type RouteContext = { params: Promise<{ id: string }> };
+type Params = { id: string };
 
-// ---------------------------------------------------------------------------
-// GET /api/admin/ai-agents/[id] — get single agent
-// ---------------------------------------------------------------------------
-
-export async function GET(_request: NextRequest, { params }: RouteContext) {
-  const session = await auth();
-  if (!session?.user) {
-    return errorResponse("Unauthorized", 401);
-  }
-
-  try {
-    const { id } = await params;
-    const db = getDb();
-
-    const agent = await getAiAgentById(db, id);
-    if (!agent) {
-      return notFoundResponse("Agent");
-    }
-
-    // Get category info
-    const category = await getCategoryById(db, agent.category_id);
-
-    return jsonResponse({
-      agent: {
-        ...agent,
-        category_name: category?.name ?? null,
-        category_slug: category?.slug ?? null,
-      },
-    });
-  } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
+async function withCategory(
+  db: ReturnType<typeof getDb>,
+  agent: NonNullable<Awaited<ReturnType<typeof getAiAgentById>>>,
+) {
+  const category = await getCategoryById(db, agent.category_id);
+  return { ...agent, category_name: category?.name ?? null, category_slug: category?.slug ?? null };
 }
 
-// ---------------------------------------------------------------------------
-// PATCH /api/admin/ai-agents/[id] — update agent
-// ---------------------------------------------------------------------------
-
-interface UpdateAgentBody {
-  name?: string;
-  slug?: string;
-  description?: string | null;
-}
-
-export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const session = await auth();
-  if (!session?.user) {
-    return errorResponse("Unauthorized", 401);
-  }
-
-  try {
-    const { id } = await params;
-    const body = (await request.json()) as UpdateAgentBody;
+export const GET = withApi<Params>(
+  async (_req, { params }) => {
     const db = getDb();
+    const agent = await getAiAgentById(db, (await params).id);
+    return agent
+      ? jsonResponse({ agent: await withCategory(db, agent) })
+      : notFoundResponse("Agent");
+  },
+  { auth: "session" },
+);
 
-    // Check agent exists
+export const PATCH = withApi<Params>(
+  async (request, { params }) => {
+    const { id } = await params;
+    const db = getDb();
     const existing = await getAiAgentById(db, id);
-    if (!existing) {
-      return notFoundResponse("Agent");
-    }
+    if (!existing) return notFoundResponse("Agent");
 
-    // Type validation: reject non-string/non-null inputs
-    if (body.name !== undefined && typeof body.name !== "string") {
-      return errorResponse("name must be a string", 400);
-    }
-    if (body.slug !== undefined && typeof body.slug !== "string") {
-      return errorResponse("slug must be a string", 400);
-    }
-    if (
-      body.description !== undefined &&
-      body.description !== null &&
-      typeof body.description !== "string"
-    ) {
-      return errorResponse("description must be a string or null", 400);
-    }
+    const parsed = parseIdentityFields((await request.json()) as Record<string, unknown>, "update");
+    if (!parsed.ok) return errorResponse(parsed.error, 400);
 
-    // Normalize inputs (trim before any validation)
-    const normalizedName = body.name !== undefined ? body.name.trim() : undefined;
-    const normalizedSlug = body.slug !== undefined ? body.slug.trim() : undefined;
-    const normalizedDescription =
-      body.description !== undefined
-        ? body.description === null
-          ? null
-          : body.description.trim()
-        : undefined;
-
-    // Validate: reject empty strings after trim
-    if (normalizedName !== undefined && normalizedName === "") {
-      return errorResponse("name cannot be empty", 400);
-    }
-    if (normalizedSlug !== undefined && normalizedSlug === "") {
-      return errorResponse("slug cannot be empty", 400);
-    }
-
-    // Check slug uniqueness using normalized value
-    if (normalizedSlug !== undefined && normalizedSlug !== existing.slug) {
-      const conflicting = await getAiAgentBySlug(db, normalizedSlug);
-      if (conflicting) {
+    if (parsed.patch.slug !== undefined && parsed.patch.slug !== existing.slug) {
+      if (await getAiAgentBySlug(db, parsed.patch.slug)) {
         return errorResponse("An agent with this slug already exists", 400);
       }
     }
 
-    // Build update input with normalized values
-    const updateInput: UpdateAiAgentInput = {};
-    if (normalizedName !== undefined) updateInput.name = normalizedName;
-    if (normalizedSlug !== undefined) updateInput.slug = normalizedSlug;
-    if (normalizedDescription !== undefined) updateInput.description = normalizedDescription;
+    const updated = await updateAiAgent(db, id, parsed.patch);
+    return updated
+      ? jsonResponse({ agent: await withCategory(db, updated) })
+      : notFoundResponse("Agent");
+  },
+  { auth: "session" },
+);
 
-    const updated = await updateAiAgent(db, id, updateInput);
-
-    if (!updated) {
-      return notFoundResponse("Agent");
-    }
-
-    // Get category info
-    const category = await getCategoryById(db, updated.category_id);
-
-    return jsonResponse({
-      agent: {
-        ...updated,
-        category_name: category?.name ?? null,
-        category_slug: category?.slug ?? null,
-      },
-    });
-  } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// DELETE /api/admin/ai-agents/[id] — delete agent
-// ---------------------------------------------------------------------------
-
-export async function DELETE(_request: NextRequest, { params }: RouteContext) {
-  const session = await auth();
-  if (!session?.user) {
-    return errorResponse("Unauthorized", 401);
-  }
-
-  try {
-    const { id } = await params;
-    const db = getDb();
-
-    const result = await deleteAiAgent(db, id);
-
+export const DELETE = withApi<Params>(
+  async (_req, { params }) => {
+    const result = await deleteAiAgent(getDb(), (await params).id);
     if (!result.success) {
       if (result.postCount !== undefined && result.postCount > 0) {
         return errorResponse(
           `Cannot delete agent: ${result.postCount} post(s) still reference this agent. Reassign or delete those posts first.`,
-          409, // Conflict
+          409,
         );
       }
       return notFoundResponse("Agent");
     }
-
     return jsonResponse({ success: true });
-  } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
-}
+  },
+  { auth: "session" },
+);

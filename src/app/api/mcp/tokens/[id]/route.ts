@@ -1,78 +1,41 @@
-import { auth } from "@/lib/auth";
-import { isE2EMode } from "@/lib/auth-utils";
 import { getDb } from "@/lib/db";
-import { jsonResponse, errorResponse } from "@/lib/api";
+import { jsonResponse, errorResponse, withApi } from "@/lib/api";
 import { revokeToken, deleteMcpToken, updateTokenScope } from "@/data/mcp-tokens";
 import type { McpTokenScope } from "@/models/types";
+import { VALID_MCP_SCOPES } from "@/app/api/_lib/mcp";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+type Params = { id: string };
 
-const VALID_SCOPES: McpTokenScope[] = ["full", "author"];
-
-/** Check admin auth — bypassed in E2E. */
-async function requireAdmin(): Promise<boolean> {
-  if (isE2EMode()) return true;
-  const session = await auth();
-  return !!session?.user;
-}
-
-// PATCH /api/mcp/tokens/[id] — update token scope (admin)
-export async function PATCH(request: Request, { params }: RouteParams) {
-  if (!(await requireAdmin())) {
-    return errorResponse("Unauthorized", 401);
-  }
-
-  try {
-    const { id } = await params;
+export const PATCH = withApi<Params>(
+  async (request, { params }) => {
     const body = (await request.json()) as { scope?: string };
-
-    if (!body.scope || !VALID_SCOPES.includes(body.scope as McpTokenScope)) {
-      return errorResponse(`Invalid scope. Must be one of: ${VALID_SCOPES.join(", ")}`);
+    if (!body.scope || !VALID_MCP_SCOPES.includes(body.scope as McpTokenScope)) {
+      return errorResponse(`Invalid scope. Must be one of: ${VALID_MCP_SCOPES.join(", ")}`);
     }
-
-    const db = getDb();
-    const updated = await updateTokenScope(db, id, body.scope as McpTokenScope);
-    if (!updated) {
-      return errorResponse("Token not found or already revoked", 404);
-    }
+    const updated = await updateTokenScope(getDb(), (await params).id, body.scope as McpTokenScope);
+    if (!updated) return errorResponse("Token not found or already revoked", 404);
     return jsonResponse({ success: true, scope: body.scope });
-  } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
-}
+  },
+  { auth: "session" },
+);
 
-// DELETE /api/mcp/tokens/[id] — revoke or delete a token (admin)
-// Query params:
-//   ?action=delete — permanently delete (only revoked tokens)
-//   (default) — revoke the token
-export async function DELETE(request: Request, { params }: RouteParams) {
-  if (!(await requireAdmin())) {
-    return errorResponse("Unauthorized", 401);
-  }
-
-  try {
+export const DELETE = withApi<Params>(
+  async (request, { params }) => {
     const { id } = await params;
-    const url = new URL(request.url);
-    const action = url.searchParams.get("action");
+    const action = new URL(request.url).searchParams.get("action");
     const db = getDb();
 
     if (action === "delete") {
-      const deleted = await deleteMcpToken(db, id);
-      if (!deleted) {
+      if (!(await deleteMcpToken(db, id))) {
         return errorResponse("Token not found or not revoked", 404);
       }
       return jsonResponse({ success: true, action: "deleted" });
     }
 
-    // Default: revoke
-    const revoked = await revokeToken(db, id);
-    if (!revoked) {
+    if (!(await revokeToken(db, id))) {
       return errorResponse("Token not found or already revoked", 404);
     }
     return jsonResponse({ success: true, action: "revoked" });
-  } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : "Internal server error", 500);
-  }
-}
+  },
+  { auth: "session" },
+);

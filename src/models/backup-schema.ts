@@ -1,129 +1,37 @@
-// Backup schema — envelope structure and exported entity types.
-// All Exported* interfaces mirror D1 column names (snake_case),
-// with timestamps converted from Unix epoch to ISO 8601 strings.
-
-// ---------------------------------------------------------------------------
-// Schema version
-// ---------------------------------------------------------------------------
+import type { Attachment, Category, Comment, Human, Post, PostTag, Redirect, Tag } from "./types";
 
 export const BACKUP_SCHEMA_VERSION = 2;
 
-// ---------------------------------------------------------------------------
-// Epoch → ISO helpers
-// ---------------------------------------------------------------------------
-
-/** Convert a Unix epoch (seconds) to an ISO 8601 string */
 export function epochToIso(epoch: number): string {
   return new Date(epoch * 1000).toISOString();
 }
 
-/** Convert a nullable Unix epoch (seconds) to an ISO 8601 string or null */
 export function nullableEpochToIso(epoch: number | null): string | null {
   return epoch === null ? null : new Date(epoch * 1000).toISOString();
 }
 
-// ---------------------------------------------------------------------------
-// Exported entity types
-// ---------------------------------------------------------------------------
+export type WithIsoTimestamps<
+  T,
+  RequiredKeys extends keyof T = never,
+  NullableKeys extends keyof T = never,
+> = Omit<T, RequiredKeys | NullableKeys> & {
+  [K in RequiredKeys]: string;
+} & {
+  [K in NullableKeys]: string | null;
+};
 
-export interface ExportedPost {
-  id: string;
-  title: string;
-  slug: string;
-  content: string;
-  content_html: string | null;
-  excerpt: string | null;
-  status: "draft" | "published" | "private" | "archived";
-  category_id: string | null;
-  human_id: string | null;
-  featured_image: string | null;
-  comment_enabled: number;
-  comment_count: number;
-  view_count: number;
-  reading_time: number | null;
-  wp_id: number | null;
-  wp_permalink: string | null;
-  reference_url: string | null;
-  reference_title: string | null;
-  reference_description: string | null;
-  reference_image: string | null;
-  podcast_url: string | null;
-  published_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ExportedCategory {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  sort_order: number;
-  post_count: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ExportedTag {
-  id: string;
-  name: string;
-  slug: string;
-  post_count: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ExportedPostTag {
-  post_id: string;
-  tag_id: string;
-}
-
-export interface ExportedComment {
-  id: string;
-  post_id: string;
-  parent_id: string | null;
-  author_name: string;
-  author_email: string | null;
-  author_url: string | null;
-  content: string;
-  wp_id: number | null;
-  created_at: string;
-}
-
-export interface ExportedAttachment {
-  id: string;
-  filename: string;
-  r2_key: string;
-  mime_type: string;
-  size: number | null;
-  width: number | null;
-  height: number | null;
-  alt_text: string | null;
-  post_id: string | null;
-  wp_id: number | null;
-  created_at: string;
-}
-
-export interface ExportedRedirect {
-  id: string;
-  source_path: string;
-  target_path: string;
-  status_code: number;
-  hit_count: number;
-  created_at: string;
-}
-
-export interface ExportedHuman {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  email: string | null;
-  profile_public: number;
-  avatar_version: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type ExportedPost = WithIsoTimestamps<
+  Omit<Post, "ai_agent_id">,
+  "created_at" | "updated_at",
+  "published_at"
+>;
+export type ExportedCategory = WithIsoTimestamps<Category, "created_at" | "updated_at">;
+export type ExportedTag = WithIsoTimestamps<Tag, "created_at" | "updated_at">;
+export type ExportedPostTag = PostTag;
+export type ExportedComment = WithIsoTimestamps<Comment, "created_at">;
+export type ExportedAttachment = WithIsoTimestamps<Attachment, "created_at">;
+export type ExportedRedirect = WithIsoTimestamps<Redirect, "created_at">;
+export type ExportedHuman = WithIsoTimestamps<Human, "created_at" | "updated_at">;
 
 export interface ExportedSiteSettings {
   locale: string;
@@ -148,10 +56,6 @@ export interface ExportedSiteSettings {
   ai_auth_type: string;
   updated_at: string;
 }
-
-// ---------------------------------------------------------------------------
-// Backup envelope
-// ---------------------------------------------------------------------------
 
 export interface FireflyBackupEnvelope {
   schemaVersion: typeof BACKUP_SCHEMA_VERSION;

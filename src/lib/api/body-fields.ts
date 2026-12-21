@@ -1,5 +1,3 @@
-/** Read optional JSON body fields where explicit `null` must clear a column. */
-
 export class BodyFieldTypeError extends Error {
   readonly field: string;
 
@@ -15,16 +13,11 @@ export function readOptionalBodyString(
   camelKey: string,
   snakeKey: string,
 ): string | null | undefined {
-  if (Object.hasOwn(body, camelKey)) {
-    const value = body[camelKey];
+  for (const key of [camelKey, snakeKey]) {
+    if (!Object.hasOwn(body, key)) continue;
+    const value = body[key];
     if (value === null) return null;
-    if (typeof value !== "string") throw new BodyFieldTypeError(camelKey);
-    return value;
-  }
-  if (Object.hasOwn(body, snakeKey)) {
-    const value = body[snakeKey];
-    if (value === null) return null;
-    if (typeof value !== "string") throw new BodyFieldTypeError(snakeKey);
+    if (typeof value !== "string") throw new BodyFieldTypeError(key);
     return value;
   }
   return undefined;

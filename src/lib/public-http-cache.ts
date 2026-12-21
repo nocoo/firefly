@@ -1,9 +1,3 @@
-/**
- * Shared Cache-Control for anonymous public blog content.
- * Aligns with `public-content` Data Cache revalidate (1h) while keeping
- * browser cache must revalidate every navigation (withdrawal E2E expects an
- * immediate 404). The CDN may still honor s-maxage + stale-while-revalidate.
- */
 export const PUBLIC_CONTENT_CACHE_CONTROL =
   "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=3600";
 
@@ -44,21 +38,7 @@ const NOCACHE_API_PREFIXES = [
 ] as const;
 
 export function hasAuthSessionCookie(cookieHeader: string | null | undefined): boolean {
-  if (!cookieHeader) return false;
-  return AUTH_SESSION_COOKIES.some((name) => cookieHeader.includes(`${name}=`));
-}
-
-function isStaticAssetPath(pathname: string): boolean {
-  return pathname.startsWith("/_next/") || /\.[a-z0-9]+$/i.test(pathname);
-}
-
-function isProtectedHtmlPath(pathname: string): boolean {
-  return (
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/preview") ||
-    pathname.startsWith("/podcast-post-preview")
-  );
+  return !!cookieHeader && AUTH_SESSION_COOKIES.some((name) => cookieHeader.includes(`${name}=`));
 }
 
 export function shouldCachePublicHtmlRequest(
@@ -67,19 +47,23 @@ export function shouldCachePublicHtmlRequest(
   cookieHeader: string | null | undefined,
 ): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
-  if (pathname.startsWith("/api/")) return false;
-  if (isProtectedHtmlPath(pathname)) return false;
-  if (isStaticAssetPath(pathname)) return false;
-  if (hasAuthSessionCookie(cookieHeader)) return false;
-  return true;
+  if (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/preview") ||
+    pathname.startsWith("/_next/") ||
+    /\.[a-z0-9]+$/i.test(pathname)
+  ) {
+    return false;
+  }
+  return !hasAuthSessionCookie(cookieHeader);
 }
 
 export function shouldCachePublicApiGet(pathname: string, method: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
   if (PUBLIC_API_GET_EXACT.has(pathname)) return true;
-  if (NOCACHE_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    return false;
-  }
+  if (NOCACHE_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return false;
   return PUBLIC_API_GET_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );

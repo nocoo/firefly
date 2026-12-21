@@ -16,111 +16,63 @@ export interface ConvertWechatOptions {
   includeHeaderMeta?: boolean | undefined;
 }
 
-interface FootnoteLink {
-  id: number;
-  href: string;
-  text: string;
-}
+const UNESCAPE: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+const ESCAPE: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
 
-/**
- * Decode basic HTML entities that marked generates inside attribute values and text
- */
-function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
+const decodeEntities = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (m) => UNESCAPE[m]);
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPE[c]);
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/**
- * Check if the link should skip being converted into a footnote:
- * e.g., anchor links (#), internal paths (/), or mp.weixin.qq.com links (which WeChat allows directly).
- */
 function shouldSkipFootnote(href: string): boolean {
-  if (
-    href.startsWith("#") ||
-    href.startsWith("/") ||
-    href.startsWith("./") ||
-    href.startsWith("../")
-  ) {
-    return true;
-  }
+  if (/^(#|\/|\.\.?\/)/.test(href)) return true;
   try {
-    const url = new URL(href);
-    return url.hostname === "mp.weixin.qq.com";
+    return new URL(href).hostname === "mp.weixin.qq.com";
   } catch {
     return false;
   }
 }
 
-/**
- * Transform standard HTML links into WeChat-friendly footnotes:
- * External links aren't clickable in WeChat MP except official domains,
- * so we convert [text](url) into text^[1] and add a reference section at the bottom.
- */
 export function convertLinksToFootnotes(html: string, referenceTitle = "参考链接"): string {
-  const links: FootnoteLink[] = [];
+  const links: { id: number; href: string; text: string }[] = [];
   const hrefToId = new Map<string, number>();
-  let counter = 1;
 
-  // Regex matching <a ...href="..."...>...</a>
   const transformed = html.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (match, attrs, content) => {
     const hrefMatch = attrs.match(/href=(["'])(.*?)\1/i);
-    const rawHrefAttr = hrefMatch ? hrefMatch[2].trim() : "";
-    // Decode HTML entities from attribute value so that URLs like ?a=1&amp;b=2 become ?a=1&b=2
-    const decodedHref = decodeHtmlEntities(rawHrefAttr);
-
-    if (!decodedHref || shouldSkipFootnote(decodedHref)) {
-      // Keep as-is or stripped for internal/empty
-      return match;
-    }
+    const decodedHref = decodeEntities(hrefMatch ? hrefMatch[2].trim() : "");
+    if (!decodedHref || shouldSkipFootnote(decodedHref)) return match;
 
     let id = hrefToId.get(decodedHref);
     if (!id) {
-      id = counter++;
+      id = links.length + 1;
       hrefToId.set(decodedHref, id);
-      // Strip tags from content for clean text and decode entities
-      const plainText = decodeHtmlEntities(content.replace(/<[^>]+>/g, "").trim()) || decodedHref;
-      links.push({ id, href: decodedHref, text: plainText });
+      const text = decodeEntities(content.replace(/<[^>]+>/g, "").trim()) || decodedHref;
+      links.push({ id, href: decodedHref, text });
     }
-
     return `<span>${content}</span><sup class="wechat-footnote-ref">[${id}]</sup>`;
   });
 
-  if (links.length === 0) {
-    return transformed;
-  }
+  if (links.length === 0) return transformed;
 
-  const footnotesHtml = [
-    `<section class="wechat-footnotes">`,
-    `<h4>${escapeHtml(referenceTitle)}</h4>`,
-    `<ol>`,
-    ...links.map(
-      (link) =>
-        `<li><span>${escapeHtml(link.text)}: </span><span style="word-break: break-all;">${escapeHtml(link.href)}</span></li>`,
-    ),
-    `</ol>`,
-    `</section>`,
-  ].join("");
-
-  return transformed + footnotesHtml;
+  const items = links
+    .map(
+      (l) =>
+        `<li><span>${escapeHtml(l.text)}: </span><span style="word-break: break-all;">${escapeHtml(l.href)}</span></li>`,
+    )
+    .join("");
+  return `${transformed}<section class="wechat-footnotes"><h4>${escapeHtml(referenceTitle)}</h4><ol>${items}</ol></section>`;
 }
 
-/**
- * Build the full WeChat article structure including optional title, cover, excerpt,
- * reference card, and the body HTML.
- */
 export function buildWeChatStructure(
   contentHtml: string,
   meta?: WeChatPostMetadata,
@@ -134,51 +86,36 @@ export function buildWeChatStructure(
       `<div class="wechat-featured-image"><img src="${escapeHtml(meta.featuredImage)}" alt="${escapeHtml(meta.title || "封面")}"/></div>`,
     );
   }
-
   if (includeHeader && meta?.title) {
     parts.push(`<h1 class="wechat-post-title">${escapeHtml(meta.title)}</h1>`);
   }
-
   if (includeHeader && meta?.excerpt) {
     parts.push(`<div class="wechat-post-excerpt">${escapeHtml(meta.excerpt)}</div>`);
   }
-
   if (meta?.referenceUrl) {
-    const imageHtml = meta.referenceImage
+    const img = meta.referenceImage
       ? `<div class="wechat-reference-img"><img src="${escapeHtml(meta.referenceImage)}" alt="${escapeHtml(meta.referenceTitle || "")}"/></div>`
       : "";
+    const desc = meta.referenceDescription
+      ? `<div class="wechat-reference-desc">${escapeHtml(meta.referenceDescription)}</div>`
+      : "";
     parts.push(
-      `<div class="wechat-reference-card">` +
-        imageHtml +
-        `<div class="wechat-reference-body">` +
+      `<div class="wechat-reference-card">${img}<div class="wechat-reference-body">` +
         `<div class="wechat-reference-title">${escapeHtml(meta.referenceTitle || meta.referenceUrl)}</div>` +
-        (meta.referenceDescription
-          ? `<div class="wechat-reference-desc">${escapeHtml(meta.referenceDescription)}</div>`
-          : "") +
-        `<div class="wechat-reference-url">${escapeHtml(meta.referenceUrl)}</div>` +
-        `</div>` +
-        `</div>`,
+        `${desc}<div class="wechat-reference-url">${escapeHtml(meta.referenceUrl)}</div></div></div>`,
     );
   }
 
-  const processedContent = convertLinksToFootnotes(contentHtml, options?.referenceTitle);
-  parts.push(processedContent);
-
+  parts.push(convertLinksToFootnotes(contentHtml, options?.referenceTitle));
   return parts.join("\n");
 }
 
-/**
- * Inline CSS into WeChat-compatible HTML using juice.
- * Wraps content in `<section id="bm-md">` and applies WECHAT_THEME_CSS styles directly on element style="...".
- */
 export function inlineWeChatHtml(
   rawHtml: string,
   meta?: WeChatPostMetadata,
   options?: ConvertWechatOptions,
 ): string {
-  const fullHtml = buildWeChatStructure(rawHtml, meta, options);
-  const wrapped = `<section id="bm-md">${fullHtml}</section>`;
-
+  const wrapped = `<section id="bm-md">${buildWeChatStructure(rawHtml, meta, options)}</section>`;
   try {
     return juice.inlineContent(wrapped, WECHAT_THEME_CSS, {
       inlinePseudoElements: true,

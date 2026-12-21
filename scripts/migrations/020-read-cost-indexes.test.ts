@@ -1,11 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "bun:test";
-import {
-  TIME_WINDOW_WHERE,
-  PREV_WINDOW_WHERE,
-  EXCLUDE_MONITORS,
-} from "../../src/data/analytics-helpers";
+import { TIME_WINDOW_WHERE, PREV_WINDOW_WHERE, EXCLUDE_MONITORS } from "../../src/data/analytics";
 
 describe("020 read cost indexes and analytics windows", () => {
   it("preserves rows and ordering, supports range scans, and excludes monitor history", () => {

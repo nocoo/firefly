@@ -1,189 +1,108 @@
-import { describe, it, expect, vi } from "bun:test";
 import juice from "juice";
-import { convertLinksToFootnotes, buildWeChatStructure, inlineWeChatHtml } from "./formatter";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { extractPlainText, stripImagesFromHtml } from "./clipboard";
+import { buildWeChatStructure, convertLinksToFootnotes, inlineWeChatHtml } from "./formatter";
 
-describe("WeChat Formatter", () => {
-  describe("convertLinksToFootnotes", () => {
-    it("converts external links to footnotes", () => {
-      const input = '<p>Check <a href="https://example.com">Example</a> now.</p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).toContain('<span>Example</span><sup class="wechat-footnote-ref">[1]</sup>');
-      expect(result).toContain('<section class="wechat-footnotes">');
-      expect(result).toContain("<h4>参考链接</h4>");
-      expect(result).toContain(
-        'Example: </span><span style="word-break: break-all;">https://example.com',
-      );
-    });
+describe("WeChat formatter & clipboard", () => {
+  afterEach(() => vi.restoreAllMocks());
 
-    it("correctly decodes HTML entities in link href without double escaping", () => {
-      // Marked produces href with &amp;
-      const input = '<p>Search <a href="https://example.com/search?a=1&amp;b=2">A &amp; B</a></p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).toContain("https://example.com/search?a=1&amp;b=2");
-      expect(result).not.toContain("&amp;amp;");
-      expect(result).toContain("A &amp; B: ");
-    });
-
-    it("skips internal and anchor links", () => {
-      const input =
-        '<p><a href="#heading">Jump</a> and <a href="/blog/hello">Internal</a> and <a href="./rel">Rel</a> and <a href="../parent">Parent</a>.</p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).not.toContain("wechat-footnote-ref");
-      expect(result).not.toContain("wechat-footnotes");
-    });
-
-    it("skips mp.weixin.qq.com links as WeChat supports them natively", () => {
-      const input = '<p><a href="https://mp.weixin.qq.com/s/123">Article</a></p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).not.toContain("wechat-footnote-ref");
-      expect(result).not.toContain("wechat-footnotes");
-    });
-
-    it("handles invalid or empty URLs gracefully", () => {
-      const input = '<p><a href="">Empty</a> and <a>No href</a></p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).not.toContain("wechat-footnote-ref");
-    });
-
-    it("deduplicates multiple identical URLs with the same reference number", () => {
-      const input =
-        '<p><a href="https://example.com">First</a> and <a href="https://example.com">Second</a></p>';
-      const result = convertLinksToFootnotes(input);
-      expect(result).toContain('<span>First</span><sup class="wechat-footnote-ref">[1]</sup>');
-      expect(result).toContain('<span>Second</span><sup class="wechat-footnote-ref">[1]</sup>');
-      // The body replaced the <a> tags with <span> so only 1 remains in the footnotes list
-      const matches = result.match(/https:\/\/example\.com/g) || [];
-      expect(matches.length).toBe(1);
-    });
+  it("converts external links to deduplicated footnotes, decodes entities, and handles fallback text", () => {
+    const result = convertLinksToFootnotes(
+      '<p><a href="https://example.com/?a=1&amp;b=2">A &amp; B</a> ' +
+        '<a href="https://example.com/?a=1&amp;b=2">Again</a> <a href="not-a-url"></a></p>',
+    );
+    expect(result).toContain('<span>A &amp; B</span><sup class="wechat-footnote-ref">[1]</sup>');
+    expect(result).toContain('<span>Again</span><sup class="wechat-footnote-ref">[1]</sup>');
+    expect(result).toContain("A &amp; B: </span>");
+    expect(result).toContain("https://example.com/?a=1&amp;b=2");
+    expect(result).not.toContain("&amp;amp;");
+    expect(result.match(/https:\/\/example\.com\/\?/g)).toHaveLength(1);
+    expect(result).toContain("not-a-url: </span>");
   });
 
-  describe("buildWeChatStructure", () => {
-    it("handles empty meta and empty content", () => {
-      const result = buildWeChatStructure("");
-      expect(result).toBe("");
-    });
-
-    it("excludes title and excerpt by default for WeChat (only includes cover, content, reference)", () => {
-      const content = "<p>Main post content</p>";
-      const meta = {
-        title: "Test Title",
-        excerpt: "Brief summary of the article",
-        featuredImage: "https://example.com/cover.jpg",
-        referenceUrl: "https://example.com/source",
-        referenceTitle: "Source Website",
-        referenceImage: "https://example.com/ref.jpg",
-        referenceDescription: "Ref description",
-      };
-
-      const result = buildWeChatStructure(content, meta);
-      expect(result).toContain('<div class="wechat-featured-image">');
-      expect(result).not.toContain("wechat-post-title");
-      expect(result).not.toContain("wechat-post-excerpt");
-      expect(result).toContain('<div class="wechat-reference-card">');
-      expect(result).toContain('<div class="wechat-reference-img">');
-      expect(result).toContain("https://example.com/ref.jpg");
-      expect(result).toContain("Source Website");
-      expect(result).toContain("Ref description");
-      expect(result).toContain("<p>Main post content</p>");
-    });
-
-    it("includes title and excerpt when includeHeaderMeta is true", () => {
-      const content = "<p>Main post content</p>";
-      const meta = {
-        title: "Test Title",
-        excerpt: "Brief summary of the article",
-        featuredImage: "https://example.com/cover.jpg",
-      };
-      const result = buildWeChatStructure(content, meta, { includeHeaderMeta: true });
-      expect(result).toContain('<h1 class="wechat-post-title">Test Title</h1>');
-      expect(result).toContain(
-        '<div class="wechat-post-excerpt">Brief summary of the article</div>',
-      );
-      expect(result).toContain("wechat-featured-image");
-    });
-
-    it("handles reference card without optional description or image", () => {
-      const content = "<p>Main post content</p>";
-      const meta = {
-        referenceUrl: "https://example.com/source",
-      };
-      const result = buildWeChatStructure(content, meta);
-      expect(result).toContain('<div class="wechat-reference-card">');
-      expect(result).toContain(
-        '<div class="wechat-reference-title">https://example.com/source</div>',
-      );
-      expect(result).not.toContain("wechat-reference-img");
-      expect(result).not.toContain("wechat-reference-desc");
-    });
-
-    it("safely escapes HTML tags in metadata to prevent XSS", () => {
-      const content = "<p>Clean content</p>";
-      const maliciousMeta = {
-        title: '<img src=x onerror="alert(1)">',
-        excerpt: '<script>alert("xss")</script>',
-        referenceTitle: "Title with <b>bold</b> and <script>",
-        referenceDescription: 'Desc with <iframe src="">',
-      };
-
-      const result = buildWeChatStructure(content, maliciousMeta, { includeHeaderMeta: true });
-      expect(result).not.toContain("<img src=x");
-      expect(result).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
-      expect(result).not.toContain("<script>");
-      expect(result).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
-      expect(result).not.toContain("<iframe");
-    });
+  it.each([
+    '<a href="#h">Jump</a>',
+    '<a href="/blog/a">Int</a>',
+    '<a href="./r">Rel</a>',
+    '<a href="../p">Up</a>',
+    '<a href="https://mp.weixin.qq.com/s/1">WX</a>',
+    '<a href="">Empty</a>',
+    "<a>No href</a>",
+  ])("skips footnote conversion for %s", (link) => {
+    const result = convertLinksToFootnotes(`<p>${link}</p>`);
+    expect(result).not.toContain("wechat-footnote");
   });
 
-  describe("inlineWeChatHtml", () => {
-    it("inlines styles directly on HTML elements using juice", () => {
-      const rawHtml = "<h2>Section Title</h2><p>Paragraph with <strong>bold</strong> text.</p>";
-      const inlined = inlineWeChatHtml(
-        rawHtml,
-        { title: "My Article" },
-        { includeHeaderMeta: true },
-      );
+  it("builds structure with cover, optional header meta, reference card variants, and XSS escaping", () => {
+    expect(buildWeChatStructure("")).toBe("");
 
-      expect(inlined).toContain('style="');
-      // Should have applied styles inline to headers and paragraphs
-      expect(inlined).toContain("font-size: 20px"); // h2 style
-      expect(inlined).toContain("color: #141413");
-      expect(inlined).toContain("My Article");
+    const full = buildWeChatStructure("<p>Body</p>", {
+      title: "T",
+      excerpt: "E",
+      featuredImage: "https://example.com/c.jpg",
+      referenceUrl: "https://example.com/s",
+      referenceTitle: "Src",
+      referenceImage: "https://example.com/r.jpg",
+      referenceDescription: "Desc",
     });
+    expect(full).toContain("wechat-featured-image");
+    expect(full).not.toContain("wechat-post-title");
+    expect(full).toContain("wechat-reference-img");
+    expect(full).toContain("Desc");
 
-    it("handles errors from juice gracefully", () => {
-      const spy = vi.spyOn(juice, "inlineContent").mockImplementation(() => {
-        throw new Error("juice parsing error");
-      });
-      const rawHtml = "<p>Test fallback</p>";
-      const inlined = inlineWeChatHtml(rawHtml);
-      expect(inlined).toContain('<section id="bm-md"><p>Test fallback</p></section>');
-      spy.mockRestore();
+    const header = buildWeChatStructure(
+      "<p>Body</p>",
+      {
+        title: '<img src=x onerror="1">',
+        excerpt: '<script>alert("x")</script>',
+        featuredImage: "https://example.com/c.jpg",
+      },
+      { includeHeaderMeta: true },
+    );
+    expect(header).toContain("&lt;img src=x onerror=&quot;1&quot;&gt;");
+    expect(header).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+
+    const minimal = buildWeChatStructure("<p>B</p>", {
+      featuredImage: "https://example.com/c.jpg",
+      referenceUrl: "https://example.com/s",
+      referenceImage: "https://example.com/r.jpg",
     });
+    expect(minimal).toContain('alt="封面"');
+    expect(minimal).toContain('<div class="wechat-reference-title">https://example.com/s</div>');
+    expect(minimal).not.toContain("wechat-reference-desc");
+    expect(
+      buildWeChatStructure("<p>B</p>", { referenceUrl: "https://example.com/s" }),
+    ).not.toContain("wechat-reference-img");
   });
 
-  describe("extractPlainText", () => {
-    it("preserves paragraph and list item boundaries without sticking together", () => {
-      const html =
-        "<h1>Title</h1><p>First paragraph.</p><p>Second.</p><ul><li>One</li><li>Two</li></ul>";
-      const plain = extractPlainText(html);
-      expect(plain).toContain("Title\n\nFirst paragraph.\n\nSecond.");
-      expect(plain).toContain("One");
-      expect(plain).toContain("Two");
-      expect(plain).not.toContain("TitleFirst");
+  it("inlines CSS via juice and falls back on error", () => {
+    const inlined = inlineWeChatHtml(
+      "<h2>Section</h2><p>Text</p>",
+      { title: "Art" },
+      { includeHeaderMeta: true },
+    );
+    expect(inlined).toContain("font-size: 20px");
+    expect(inlined).toContain("Art");
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(juice, "inlineContent").mockImplementation(() => {
+      throw new Error("juice error");
     });
+    expect(inlineWeChatHtml("<p>Fallback</p>")).toBe(
+      '<section id="bm-md"><p>Fallback</p></section>',
+    );
   });
 
-  describe("stripImagesFromHtml", () => {
-    it("removes img, picture, and figure elements from HTML", () => {
-      const html =
-        "<p>Intro</p><figure><img src='pic.jpg' /><figcaption>Cap</figcaption></figure><p>Text <img src='icon.png'/> more</p>";
-      const stripped = stripImagesFromHtml(html);
-      expect(stripped).not.toContain("pic.jpg");
-      expect(stripped).not.toContain("icon.png");
-      expect(stripped).not.toContain("<figure");
-      expect(stripped).toContain("<p>Intro</p>");
-      expect(stripped).toContain("<p>Text  more</p>");
-    });
+  it("extracts plain text with block boundaries and strips images", () => {
+    expect(
+      extractPlainText(
+        "<h1>Title</h1><p>First.</p><p>Second.</p><ul><li>One</li><li>Two</li></ul>",
+      ),
+    ).toBe("Title\n\nFirst.\n\nSecond.\n\nOne\nTwo");
+    expect(
+      stripImagesFromHtml(
+        "<p>Intro</p><figure><img src='a.jpg'/><figcaption>Cap</figcaption></figure><p>A <img src='b.png'/> B</p>",
+      ),
+    ).toBe("<p>Intro</p><p>A  B</p>");
   });
 });

@@ -4,44 +4,24 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getPostById, getPostTags } from "@/data/entities/post";
-import { renderMarkdown } from "@/models/markdown";
-import { ArticleBody } from "@/components/blog/article-body";
-import { ContentImageLightbox } from "@/components/blog/content-image-lightbox";
-import { ReferenceCard } from "@/components/blog/reference-card";
-import { FeaturedImage } from "@/components/blog/featured-image";
-import { formatDateDisplay } from "@/lib/seo";
+import { PostArticle, formatPostDate, postDateIso } from "../../_article";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-interface PreviewPageProps {
-  params: Promise<{ id: string }>;
-}
-
-export default async function PreviewPage({ params }: PreviewPageProps) {
-  // Auth gate — only logged-in admins can preview
+export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session?.user) {
-    redirect("/login");
-  }
+  if (!session?.user) redirect("/login");
 
-  const { id } = await params;
   const db = getDb();
-  const post = await getPostById(db, id);
-
+  const post = await getPostById(db, (await params).id);
   if (!post) notFound();
 
   const tags = await getPostTags(db, post.id);
-  const html = renderMarkdown(post.content, {
-    optimizeImages: process.env.NODE_ENV === "production",
-    postTitle: post.title,
-  });
-  const date = post.published_at ? formatDateDisplay(post.published_at) : "草稿";
 
   return (
     <>
-      {/* Preview banner */}
       <div className="mb-6 rounded-widget border border-yellow-300 bg-yellow-50 px-4 py-2 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
         Preview Mode — This post is <strong>{post.status}</strong>.{" "}
         <Link href={`/admin/posts/${post.id}/edit`} className="underline hover:no-underline">
@@ -49,56 +29,24 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
         </Link>
       </div>
 
-      <ArticleBody
-        html={html}
+      <PostArticle
+        post={post}
+        tags={tags}
         header={
           <header>
             <h1 className="text-2xl font-bold leading-tight text-blog-text md:text-3xl">
               {post.title}
             </h1>
             <div className="blog-byline">
-              <time
-                dateTime={
-                  post.published_at ? new Date(post.published_at * 1000).toISOString() : undefined
-                }
-              >
-                {date}
+              <time dateTime={postDateIso(post.published_at)}>
+                {formatPostDate(post.published_at)}
               </time>
               {post.category_name && <> · {post.category_name}</>}
               {post.reading_time && <> · {`${post.reading_time} 分钟阅读`}</>}
             </div>
           </header>
         }
-        featuredImage={
-          post.featured_image ? (
-            <FeaturedImage src={post.featured_image} alt={post.title} priority />
-          ) : undefined
-        }
-        referenceCard={
-          post.reference_url ? (
-            <ReferenceCard
-              url={post.reference_url}
-              title={post.reference_title}
-              description={post.reference_description}
-              image={post.reference_image}
-            />
-          ) : undefined
-        }
-        footer={
-          tags.length > 0 ? (
-            <div className="mt-8">
-              <div className="blog-tag-pills">
-                {tags.map((tag) => (
-                  <span key={tag.id} className="blog-tag-pill">
-                    {tag.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : undefined
-        }
       />
-      <ContentImageLightbox />
     </>
   );
 }

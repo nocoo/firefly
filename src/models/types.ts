@@ -1,22 +1,7 @@
-// ---------------------------------------------------------------------------
-// Domain types — mirror of 001-init.sql schema
-// Pure interfaces, no runtime dependencies
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Core entities
-// ---------------------------------------------------------------------------
-
-export interface User {
-  id: string; // ULID
-  email: string;
-  name: string;
-  avatar_url: string | null;
-  google_id: string | null;
-  role: "admin" | "reader";
-  created_at: number; // unix epoch
-  updated_at: number;
-}
+export type PostStatus = "draft" | "published" | "private" | "archived";
+export type DeviceType = "desktop" | "mobile" | "tablet" | "bot";
+export type BotCategory = "search" | "ai" | "social" | "monitor" | "other";
+export type McpTokenScope = "full" | "author";
 
 export interface Category {
   id: string;
@@ -38,8 +23,6 @@ export interface Tag {
   updated_at: number;
 }
 
-export type PostStatus = "draft" | "published" | "private" | "archived";
-
 export interface Post {
   id: string;
   title: string;
@@ -52,7 +35,7 @@ export interface Post {
   ai_agent_id: string | null;
   human_id: string | null;
   featured_image: string | null;
-  comment_enabled: number; // 0 | 1
+  comment_enabled: number;
   comment_count: number;
   view_count: number;
   reading_time: number | null;
@@ -73,10 +56,6 @@ export interface PostTag {
   tag_id: string;
 }
 
-// ---------------------------------------------------------------------------
-// Comments (read-only historical)
-// ---------------------------------------------------------------------------
-
 export interface Comment {
   id: string;
   post_id: string;
@@ -88,10 +67,6 @@ export interface Comment {
   wp_id: number | null;
   created_at: number;
 }
-
-// ---------------------------------------------------------------------------
-// Attachments (R2 metadata)
-// ---------------------------------------------------------------------------
 
 export interface Attachment {
   id: string;
@@ -107,58 +82,6 @@ export interface Attachment {
   created_at: number;
 }
 
-// ---------------------------------------------------------------------------
-// Analytics
-// ---------------------------------------------------------------------------
-
-export type DeviceType = "desktop" | "mobile" | "tablet" | "bot";
-export type BotCategory = "search" | "ai" | "social" | "monitor" | "other";
-
-export interface PageView {
-  id: string;
-  post_id: string | null;
-  path: string;
-  referrer: string | null;
-  user_agent: string | null;
-  ip_hash: string | null;
-  country: string | null;
-  city: string | null;
-  device_type: DeviceType | null;
-  browser: string | null;
-  os: string | null;
-  is_bot: number; // 0 | 1
-  bot_name: string | null;
-  bot_category: BotCategory | null;
-  session_id: string | null;
-  viewed_at: number;
-}
-
-export interface DailyStat {
-  date: string; // YYYY-MM-DD
-  post_id: string;
-  views: number;
-  unique_visitors: number;
-  bot_views: number;
-  ai_bot_views: number;
-  search_bot_views: number;
-}
-
-export interface SiteDailyStat {
-  date: string;
-  total_views: number;
-  unique_visitors: number;
-  total_bot_views: number;
-  ai_bot_views: number;
-  search_bot_views: number;
-  top_referrers: string | null; // JSON
-  top_countries: string | null; // JSON
-  top_browsers: string | null; // JSON
-}
-
-// ---------------------------------------------------------------------------
-// Redirects
-// ---------------------------------------------------------------------------
-
 export interface Redirect {
   id: string;
   source_path: string;
@@ -167,10 +90,6 @@ export interface Redirect {
   hit_count: number;
   created_at: number;
 }
-
-// ---------------------------------------------------------------------------
-// Query helpers (used by data layer)
-// ---------------------------------------------------------------------------
 
 export interface PostWithCategory extends Post {
   category_name: string | null;
@@ -203,20 +122,12 @@ export interface HumanWithMeta extends Human {
   is_default: number;
 }
 
-export interface PostWithTags extends PostWithCategory {
-  tags: Pick<Tag, "id" | "name" | "slug">[];
-}
-
 export interface CommentTree extends Comment {
   children: CommentTree[];
 }
 
-// ---------------------------------------------------------------------------
-// AI Agent Authors — identity records for AI writing
-// ---------------------------------------------------------------------------
-
 export interface AiAgent {
-  id: string; // ULID
+  id: string;
   name: string;
   slug: string;
   description: string | null;
@@ -229,29 +140,22 @@ export interface AiAgent {
 export interface AiAgentWithCategory extends AiAgent {
   category_name: string;
   category_slug: string;
-  /** Number of posts authored by this agent (for deletion check) */
   post_count: number;
 }
 
-// ---------------------------------------------------------------------------
-// MCP (Model Context Protocol) — OAuth 2.1 + tool access
-// ---------------------------------------------------------------------------
-
-/** Dynamic Client Registration (RFC 7591) */
 export interface McpClient {
-  id: string; // ULID
+  id: string;
   client_id: string;
   client_name: string;
   client_secret: string | null;
-  redirect_uris: string; // JSON array
-  grant_types: string; // JSON array
+  redirect_uris: string;
+  grant_types: string;
   created_at: number;
 }
 
-/** OAuth authorization session / code */
 export interface McpAuthCode {
-  state: string; // PK, CSRF state param
-  code: string | null; // set after Google callback
+  state: string;
+  code: string | null;
   client_id: string;
   redirect_uri: string;
   code_challenge: string;
@@ -259,16 +163,12 @@ export interface McpAuthCode {
   user_email: string | null;
   scope: string;
   expires_at: number;
-  consumed: number; // 0 = unused, 1 = consumed
+  consumed: number;
   created_at: number;
 }
 
-/** MCP token scope: "full" for admin, "author" for AI writing mode */
-export type McpTokenScope = "full" | "author";
-
-/** Persistent access & refresh token (hash-only storage) */
 export interface McpToken {
-  id: string; // ULID
+  id: string;
   access_token_hash: string;
   access_token_preview: string;
   refresh_token_hash: string | null;
@@ -277,7 +177,7 @@ export interface McpToken {
   scope: McpTokenScope;
   client_name: string | null;
   last_used_at: number | null;
-  revoked: number; // 0 = active, 1 = revoked
+  revoked: number;
   revoked_at: number | null;
   created_at: number;
 }

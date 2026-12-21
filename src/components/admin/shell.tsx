@@ -1,77 +1,76 @@
 "use client";
 
-import { useState, useEffect, useRef, useId } from "react";
-import { usePathname } from "next/navigation";
-import { useIsMobile, useIsTablet } from "@/hooks/use-mobile";
-import { AdminSidebar } from "@/components/admin/sidebar";
-import { Toaster } from "@nocoo/basalt/components/toast";
-import { t, type TranslationKey } from "@/lib/i18n";
-import { CommandPaletteProvider, CommandPalette } from "@/components/admin/command-palette";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { LinkProvider } from "@nocoo/basalt/providers/link";
-import { AppShell, AppMain, AppSkipLink } from "@nocoo/basalt/components/app-shell";
-import { AppHeader, AppHeaderMenuButton, ProjectLinks } from "@nocoo/basalt/components/app-header";
+import { usePathname } from "next/navigation";
 import { ContentIsland, SidebarDrawer, SidebarProvider, ThemeToggle } from "@nocoo/basalt";
+import { AppHeader, AppHeaderMenuButton, ProjectLinks } from "@nocoo/basalt/components/app-header";
+import { AppMain, AppShell, AppSkipLink } from "@nocoo/basalt/components/app-shell";
+import { Toaster } from "@nocoo/basalt/components/toast";
+import { LinkProvider } from "@nocoo/basalt/providers/link";
+import { CommandPalette, CommandPaletteProvider } from "@/components/admin/command-palette";
+import { AdminSidebar } from "@/components/admin/sidebar";
+import { useIsMobile, useIsTablet } from "@/hooks/use-mobile";
 
-const PAGE_TITLE_KEYS: Record<string, TranslationKey> = {
-  "/admin": "admin.page.dashboard",
-  "/admin/posts": "admin.page.posts",
-  "/admin/categories": "admin.page.categories",
-  "/admin/tags": "admin.page.tags",
-  "/admin/media": "admin.page.media",
-  "/admin/site-identity": "admin.page.site-identity",
-  "/admin/authors": "admin.page.authors",
-  "/admin/settings": "admin.page.settings",
-  "/admin/ai-settings": "admin.page.ai-settings",
-  "/admin/ai-agents": "admin.page.ai-agents",
-  "/admin/mcp": "admin.page.mcp",
-  "/admin/backup": "admin.page.backup",
-  "/admin/system": "admin.page.system",
+const PAGE_TITLES: Record<string, string> = {
+  "/admin": "概览",
+  "/admin/posts": "文章",
+  "/admin/categories": "分类",
+  "/admin/tags": "标签",
+  "/admin/media": "媒体库",
+  "/admin/site-identity": "站点身份",
+  "/admin/authors": "作者",
+  "/admin/settings": "设置",
+  "/admin/ai-settings": "AI 设置",
+  "/admin/ai-agents": "AI 代理",
+  "/admin/mcp": "MCP 令牌",
+  "/admin/backup": "备份",
+  "/admin/system": "系统监控",
 };
 
-function getAdminBreadcrumbs(pathname: string): { label: string; href?: string }[] {
-  if (pathname === "/admin") {
-    return [];
-  }
+const NESTED_SECTIONS = [
+  {
+    prefix: "/admin/posts/",
+    label: "文章",
+    href: "/admin/posts",
+    create: "新建文章",
+    edit: "编辑文章",
+  },
+  {
+    prefix: "/admin/authors/",
+    label: "作者",
+    href: "/admin/authors",
+    create: "创建作者",
+    edit: "编辑作者",
+  },
+  {
+    prefix: "/admin/ai-agents/",
+    label: "AI 代理",
+    href: "/admin/ai-agents",
+    create: "创建代理",
+    edit: "编辑代理",
+  },
+] as const;
 
-  const items: { label: string; href?: string }[] = [{ label: "概览", href: "/admin" }];
-
-  if (pathname === "/admin/posts/new") {
-    items.push({ label: "文章", href: "/admin/posts" });
-    return items;
-  }
-  if (pathname.startsWith("/admin/posts/") && pathname.endsWith("/edit")) {
-    items.push({ label: "文章", href: "/admin/posts" });
-    return items;
-  }
-  if (pathname.startsWith("/admin/authors/") && pathname !== "/admin/authors") {
-    items.push({ label: "作者", href: "/admin/authors" });
-    return items;
-  }
-  if (pathname.startsWith("/admin/ai-agents/") && pathname !== "/admin/ai-agents") {
-    items.push({ label: "AI 代理", href: "/admin/ai-agents" });
-    return items;
-  }
-
-  return items;
-}
-
-function getAdminPageTitle(pathname: string): string {
-  if (pathname === "/admin/posts/new") return "新建文章";
-  if (pathname.startsWith("/admin/posts/") && pathname.endsWith("/edit")) return "编辑文章";
-  if (pathname === "/admin/authors/new") return "创建作者";
-  if (pathname.startsWith("/admin/authors/") && pathname !== "/admin/authors") return "编辑作者";
-  if (pathname === "/admin/ai-agents/new") return "创建代理";
-  if (pathname.startsWith("/admin/ai-agents/") && pathname !== "/admin/ai-agents")
-    return "编辑代理";
-
-  const titleKey =
-    PAGE_TITLE_KEYS[pathname] ??
-    Object.entries(PAGE_TITLE_KEYS).find(
-      ([key]) => key !== "/admin" && pathname.startsWith(key),
-    )?.[1];
-
-  return titleKey ? t(titleKey) : "管理";
+function resolvePageMeta(pathname: string) {
+  const nested = NESTED_SECTIONS.find((s) => pathname.startsWith(s.prefix));
+  const breadcrumbs =
+    pathname === "/admin"
+      ? []
+      : nested
+        ? [
+            { label: "概览", href: "/admin" },
+            { label: nested.label, href: nested.href },
+          ]
+        : [{ label: "概览", href: "/admin" }];
+  const title = nested
+    ? pathname === `${nested.prefix}new`
+      ? nested.create
+      : nested.edit
+    : (PAGE_TITLES[pathname] ??
+      Object.entries(PAGE_TITLES).find(([k]) => k !== "/admin" && pathname.startsWith(k))?.[1] ??
+      "管理");
+  return { breadcrumbs, title };
 }
 
 interface AdminShellProps {
@@ -94,13 +93,9 @@ export function AdminShell({ user, children }: AdminShellProps) {
 
   const wasTablet = useRef(isTablet);
   useEffect(() => {
-    if (isTablet && !wasTablet.current) {
-      setCollapsed(true);
-    }
+    if (isTablet && !wasTablet.current) setCollapsed(true);
     wasTablet.current = isTablet;
   }, [isTablet]);
-
-  const title = getAdminPageTitle(pathname);
 
   const prevPathname = useRef(pathname);
   useEffect(() => {
@@ -109,6 +104,8 @@ export function AdminShell({ user, children }: AdminShellProps) {
       setMobileOpen(false);
     }
   }, [pathname]);
+
+  const { breadcrumbs, title } = resolvePageMeta(pathname);
 
   return (
     <LinkProvider render={Link}>
@@ -150,9 +147,27 @@ export function AdminShell({ user, children }: AdminShellProps) {
                 ) : null
               }
               breadcrumbsLabel="面包屑导航"
-              breadcrumbs={getAdminBreadcrumbs(pathname)}
+              breadcrumbs={breadcrumbs}
               title={title}
-              actions={<ShellHeaderActions />}
+              actions={
+                <>
+                  <ProjectLinks
+                    github="nocoo/firefly"
+                    hexly="firefly"
+                    name="Firefly"
+                    githubLabel="GitHub 仓库"
+                    hexlyLabel="Firefly on hexly.ai"
+                    newTabLabel="（在新标签页中打开）"
+                  />
+                  <ThemeToggle
+                    labels={{
+                      light: "切换主题：浅色模式",
+                      dark: "切换主题：深色模式",
+                      system: "切换主题：跟随系统",
+                    }}
+                  />
+                </>
+              }
             />
 
             <div className="flex min-h-0 flex-1 flex-col px-basalt-space-lg pb-basalt-space-lg md:px-basalt-layout-sm md:pb-basalt-layout-sm">
@@ -165,27 +180,5 @@ export function AdminShell({ user, children }: AdminShellProps) {
         </AppShell>
       </CommandPaletteProvider>
     </LinkProvider>
-  );
-}
-
-function ShellHeaderActions() {
-  return (
-    <>
-      <ProjectLinks
-        github="nocoo/firefly"
-        hexly="firefly"
-        name="Firefly"
-        githubLabel="GitHub 仓库"
-        hexlyLabel="Firefly on hexly.ai"
-        newTabLabel="（在新标签页中打开）"
-      />
-      <ThemeToggle
-        labels={{
-          light: `${t("theme.toggle.tip.next")}：${t("theme.toggle.label.light")}`,
-          dark: `${t("theme.toggle.tip.next")}：${t("theme.toggle.label.dark")}`,
-          system: `${t("theme.toggle.tip.next")}：${t("theme.toggle.label.system")}`,
-        }}
-      />
-    </>
   );
 }

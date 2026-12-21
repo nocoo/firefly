@@ -1,9 +1,8 @@
 "use client";
 
+import { useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, type ReactNode } from "react";
-import type { Category, Tag } from "@/models/types";
-import type { PostYearCount } from "@/data/entities/post";
+import { FilterBar } from "@nocoo/basalt/components/filter-bar";
 import {
   Select,
   SelectContent,
@@ -11,10 +10,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nocoo/basalt/components/select";
-import { FilterBar } from "@nocoo/basalt/components/filter-bar";
+import type { PostYearCount } from "@/data/entities/post";
+import type { Category, Tag } from "@/models/types";
+import { POST_STATUS_LABELS } from "./post-form-helpers";
 
 const ALL = "all";
-const MONTH_LABELS = [
+export const MONTH_LABELS = [
   "",
   "一月",
   "二月",
@@ -29,148 +30,121 @@ const MONTH_LABELS = [
   "十一月",
   "十二月",
 ];
+export const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-interface PostFiltersProps {
-  categories: Category[];
-  tags: Tag[];
-  yearCounts: PostYearCount[];
-}
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-
-function FilterSelect({
+export function FilterSelect({
   value,
   onValueChange,
   placeholder,
+  options,
+  emptyLabel,
   disabled,
-  children,
+  className = "w-[8.5rem]",
+  ariaLabel,
 }: {
   value: string;
   onValueChange: (value: string) => void;
-  placeholder: string;
+  placeholder?: string;
+  options: ReadonlyArray<readonly [string, string]>;
+  emptyLabel?: string;
   disabled?: boolean;
-  children: ReactNode;
+  className?: string;
+  ariaLabel?: string;
 }) {
+  const selectVal = emptyLabel !== undefined ? value || ALL : value;
+  const handleChange = (v: string) => onValueChange(emptyLabel !== undefined && v === ALL ? "" : v);
   return (
-    <Select value={value} onValueChange={onValueChange} {...(disabled ? { disabled: true } : {})}>
-      <SelectTrigger size="sm" className="w-[8.5rem]">
-        <SelectValue placeholder={placeholder} />
+    <Select
+      value={selectVal}
+      onValueChange={handleChange}
+      {...(disabled ? { disabled: true } : {})}
+    >
+      <SelectTrigger
+        size="sm"
+        className={className}
+        {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+      >
+        <SelectValue placeholder={placeholder ?? emptyLabel} />
       </SelectTrigger>
-      <SelectContent>{children}</SelectContent>
+      <SelectContent>
+        {emptyLabel !== undefined && <SelectItem value={ALL}>{emptyLabel}</SelectItem>}
+        {options.map(([val, label]) => (
+          <SelectItem key={val} value={val}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
     </Select>
   );
 }
 
-export function PostFilters({ categories, tags, yearCounts }: PostFiltersProps) {
+export function PostFilters({
+  categories,
+  tags,
+  yearCounts,
+}: {
+  categories: Category[];
+  tags: Tag[];
+  yearCounts: PostYearCount[];
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const updateFilter = useCallback(
     (key: string, value: string) => {
       const sp = new URLSearchParams(searchParams.toString());
-      if (value) {
-        sp.set(key, value);
-      } else {
-        sp.delete(key);
-      }
-      if (key === "year" && !value) {
-        sp.delete("month");
-      }
+      if (value) sp.set(key, value);
+      else sp.delete(key);
+      if (key === "year" && !value) sp.delete("month");
       sp.delete("page");
       router.push(`/admin/posts?${sp.toString()}`);
     },
     [router, searchParams],
   );
 
-  const resetAllFilters = () => {
-    router.push("/admin/posts");
-  };
-
-  const hasActiveFilters =
-    searchParams.has("status") ||
-    searchParams.has("category") ||
-    searchParams.has("tag") ||
-    searchParams.has("year") ||
-    searchParams.has("month");
-
+  const hasActive = ["status", "category", "tag", "year", "month"].some((k) => searchParams.has(k));
   const currentYear = searchParams.get("year") ?? "";
-  const currentMonth = searchParams.get("month") ?? "";
-  const fromParam = (key: string) => searchParams.get(key) || ALL;
-  const toParam = (value: string) => (value === ALL ? "" : value);
 
   return (
     <FilterBar
       label="筛选文章"
-      active={hasActiveFilters}
-      onClear={resetAllFilters}
+      active={hasActive}
+      onClear={() => router.push("/admin/posts")}
       clearLabel="重置"
     >
       <FilterSelect
-        value={fromParam("status")}
-        onValueChange={(value) => updateFilter("status", toParam(value))}
-        placeholder="全部状态"
-      >
-        <SelectItem value={ALL}>全部状态</SelectItem>
-        <SelectItem value="published">已发布</SelectItem>
-        <SelectItem value="draft">草稿</SelectItem>
-        <SelectItem value="private">私密</SelectItem>
-        <SelectItem value="archived">已归档</SelectItem>
-      </FilterSelect>
-
+        value={searchParams.get("status") ?? ""}
+        onValueChange={(v) => updateFilter("status", v)}
+        emptyLabel="全部状态"
+        options={Object.entries(POST_STATUS_LABELS)}
+      />
       <FilterSelect
-        value={fromParam("category")}
-        onValueChange={(value) => updateFilter("category", toParam(value))}
-        placeholder="全部分类"
-      >
-        <SelectItem value={ALL}>全部分类</SelectItem>
-        {categories.map((cat) => (
-          <SelectItem key={cat.id} value={cat.id}>
-            {cat.name}
-          </SelectItem>
-        ))}
-      </FilterSelect>
-
+        value={searchParams.get("category") ?? ""}
+        onValueChange={(v) => updateFilter("category", v)}
+        emptyLabel="全部分类"
+        options={categories.map((c) => [c.id, c.name] as const)}
+      />
       {tags.length > 0 && (
         <FilterSelect
-          value={fromParam("tag")}
-          onValueChange={(value) => updateFilter("tag", toParam(value))}
-          placeholder="全部标签"
-        >
-          <SelectItem value={ALL}>全部标签</SelectItem>
-          {tags.map((tag) => (
-            <SelectItem key={tag.id} value={tag.id}>
-              {tag.name}
-            </SelectItem>
-          ))}
-        </FilterSelect>
+          value={searchParams.get("tag") ?? ""}
+          onValueChange={(v) => updateFilter("tag", v)}
+          emptyLabel="全部标签"
+          options={tags.map((t) => [t.id, t.name] as const)}
+        />
       )}
-
       <FilterSelect
-        value={currentYear || ALL}
-        onValueChange={(value) => updateFilter("year", toParam(value))}
-        placeholder="全部年份"
-      >
-        <SelectItem value={ALL}>全部年份</SelectItem>
-        {yearCounts.map(({ year, count }) => (
-          <SelectItem key={year} value={String(year)}>
-            {year} ({count})
-          </SelectItem>
-        ))}
-      </FilterSelect>
-
+        value={currentYear}
+        onValueChange={(v) => updateFilter("year", v)}
+        emptyLabel="全部年份"
+        options={yearCounts.map(({ year, count }) => [String(year), `${year} (${count})`] as const)}
+      />
       <FilterSelect
-        value={currentMonth || ALL}
-        onValueChange={(value) => updateFilter("month", toParam(value))}
-        placeholder="全部月份"
+        value={searchParams.get("month") ?? ""}
+        onValueChange={(v) => updateFilter("month", v)}
+        emptyLabel="全部月份"
         disabled={!currentYear}
-      >
-        <SelectItem value={ALL}>全部月份</SelectItem>
-        {MONTHS.map((m) => (
-          <SelectItem key={m} value={String(m)}>
-            {MONTH_LABELS[m]}
-          </SelectItem>
-        ))}
-      </FilterSelect>
+        options={MONTHS.map((m) => [String(m), MONTH_LABELS[m]] as const)}
+      />
     </FilterBar>
   );
 }

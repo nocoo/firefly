@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { filterCommandsByQuery } from "./command-filter";
 
 const commands = [
@@ -8,32 +8,20 @@ const commands = [
 ];
 
 describe("filterCommandsByQuery", () => {
-  it("returns a copy of the input on empty / whitespace query", () => {
+  it("returns a fresh copy on empty query", () => {
     expect(filterCommandsByQuery(commands, "")).toEqual(commands);
     expect(filterCommandsByQuery(commands, "   ")).toEqual(commands);
-    // copy, not the same reference
     expect(filterCommandsByQuery(commands, "")).not.toBe(commands);
   });
 
-  it("matches case-insensitively against the label", () => {
-    expect(filterCommandsByQuery(commands, "DASH")).toHaveLength(1);
-    expect(filterCommandsByQuery(commands, "media")[0].label).toBe("Media Library");
-  });
-
-  it("matches against any keyword", () => {
-    expect(filterCommandsByQuery(commands, "posts")[0].label).toBe("文章");
-    expect(filterCommandsByQuery(commands, "图片")[0].label).toBe("Media Library");
-  });
-
-  it("returns nothing when no command matches", () => {
-    expect(filterCommandsByQuery(commands, "xyz-no-match")).toEqual([]);
-  });
-
-  it("preserves the input order on partial matches", () => {
-    // both "Media Library" (label match) and "文章" (keyword "articles")
-    // would NOT match "ar" the same way — only 文章 matches via keyword;
-    // verify result preserves source ordering when several hit.
-    const fuzzy = filterCommandsByQuery(commands, "a");
-    expect(fuzzy.map((c) => c.label)).toEqual(["Dashboard", "文章", "Media Library"]);
+  it.each([
+    ["DASH", ["Dashboard"]],
+    ["media", ["Media Library"]],
+    ["posts", ["文章"]],
+    ["图片", ["Media Library"]],
+    ["a", ["Dashboard", "文章", "Media Library"]],
+    ["xyz-no-match", []],
+  ])("filters by %j preserving order", (query, expected) => {
+    expect(filterCommandsByQuery(commands, query).map((c) => c.label)).toEqual(expected);
   });
 });

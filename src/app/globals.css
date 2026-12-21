@@ -4,14 +4,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/*
- * ==========================================================================
- * @font-face — local() aliases for CJK serif/kai fonts.
- * Sans (PingFang SC / system) needs no alias — used directly in font stacks.
- * ==========================================================================
- */
-
-/* Song (宋体) — Regular + Bold */
+/* Local CJK serif/kai font aliases (PingFang SC / system sans used directly). */
 @font-face {
   font-family: "Heti Song";
   font-weight: 400;
@@ -22,8 +15,6 @@
   font-weight: 600;
   src: local("Songti SC Bold"), local("Songti TC Bold"), local("SimSun");
 }
-
-/* Kai (楷体) — Regular + Bold */
 @font-face {
   font-family: "Heti Kai";
   font-weight: 400;
@@ -35,27 +26,16 @@
   src: local("Kaiti SC Bold"), local("Kaiti TC Bold"), local("STKaiti");
 }
 
-/* Modular partials — see ./styles/ for each section. */
 @import "./styles/app-tokens.css";
 @import "./styles/utilities.css";
 @import "./styles/prose.css";
-@import "./styles/blog-shell.css";
-@import "./styles/zed-footer.css";
 @import "./styles/blog-preview.css";
 @import "./styles/reference-card.css";
 @import "./styles/podcast-player.css";
-@import "./styles/misc.css";
-@import "./styles/print.css";
 
-/*
- * ==========================================================================
- * Base styles
- * ==========================================================================
- */
 @layer base {
-  /* Do not set `scroll-behavior: smooth` on html. Next.js sets scrollTop
-   * during client navigations; CSS smooth lets layout shifts cancel the
-   * animation mid-way so the page never actually reaches the top. */
+  /* Do not set scroll-behavior: smooth on html; Next.js scrollTop resets get
+     cancelled mid-animation by layout shifts. */
   * {
     @apply border-basalt-border;
   }
@@ -63,8 +43,6 @@
     outline: 2px solid hsl(var(--basalt-ring));
     outline-offset: 2px;
   }
-  /* On blog surfaces, the admin focus ring (bright primary blue) clashes with
-   * the cream palette. Match the focus ring to the blog accent instead. */
   .blog-shell *:focus-visible {
     outline-color: var(--blog-accent);
   }
@@ -73,4 +51,8 @@
     font-family: var(--ff-sans);
     font-size: 16px;
   }
+}
+
+.recharts-wrapper *:focus {
+  outline: none;
 }

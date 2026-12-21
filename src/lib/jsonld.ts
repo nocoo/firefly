@@ -1,28 +1,23 @@
-// ---------------------------------------------------------------------------
-// JSON-LD structured data generators
-// ---------------------------------------------------------------------------
-
 import type { PostWithCategory } from "@/models/types";
-import type { SiteIdentity } from "./seo";
-import { SITE_URL, PERSON_ENTITY_ID, postPath, formatDateISO, HTML_LANG } from "./seo";
+import {
+  formatDateISO,
+  HTML_LANG,
+  PERSON_ENTITY_ID,
+  postPath,
+  SITE_URL,
+  type SiteIdentity,
+} from "./seo";
 
-function resolveSiteUrl(path: string): string {
-  return path === "/" || path === "" ? SITE_URL : `${SITE_URL}${path}`;
-}
+const resolveSiteUrl = (path: string) =>
+  path === "/" || path === "" ? SITE_URL : `${SITE_URL}${path}`;
 
-function siteOwnerPerson(site: SiteIdentity) {
-  return {
-    "@type": "Person" as const,
-    "@id": site.authorId ?? PERSON_ENTITY_ID,
-    name: site.siteAuthor,
-    url: SITE_URL,
-    ...(site.sameAs?.length ? { sameAs: site.sameAs } : {}),
-  };
-}
-
-// ---------------------------------------------------------------------------
-// WebSite (home page)
-// ---------------------------------------------------------------------------
+const siteOwnerPerson = (site: SiteIdentity) => ({
+  "@type": "Person" as const,
+  "@id": site.authorId ?? PERSON_ENTITY_ID,
+  name: site.siteAuthor,
+  url: SITE_URL,
+  ...(site.sameAs?.length ? { sameAs: site.sameAs } : {}),
+});
 
 export function websiteJsonLd(site: SiteIdentity): string {
   return JSON.stringify({
@@ -36,10 +31,6 @@ export function websiteJsonLd(site: SiteIdentity): string {
   });
 }
 
-// ---------------------------------------------------------------------------
-// BlogPosting (post detail)
-// ---------------------------------------------------------------------------
-
 export interface BlogPostingAuthor {
   name: string;
   url?: string;
@@ -52,7 +43,7 @@ export function blogPostingJsonLd(
   authorOverride?: BlogPostingAuthor,
 ): string {
   const url = `${SITE_URL}${postPath(post.slug, post.published_at)}`;
-  const authorNode = authorOverride
+  const author = authorOverride
     ? {
         "@type": "Person",
         name: authorOverride.name,
@@ -65,28 +56,19 @@ export function blogPostingJsonLd(
     "@type": "BlogPosting",
     headline: post.title,
     url,
-    datePublished: post.published_at
-      ? formatDateISO(post.published_at)
-      : formatDateISO(post.created_at),
+    datePublished: formatDateISO(post.published_at ?? post.created_at),
     dateModified: formatDateISO(post.updated_at),
     description: post.excerpt ?? "",
     inLanguage: HTML_LANG,
     ...(post.featured_image ? { image: post.featured_image } : {}),
-    author: authorNode,
+    author,
     publisher: siteOwnerPerson(site),
-    mainEntityOfPage: {
-      "@type": "WebPage",
-      "@id": url,
-    },
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
     ...(post.reading_time ? { timeRequired: `PT${post.reading_time}M` } : {}),
     ...(post.category_name ? { articleSection: post.category_name } : {}),
     ...(tagNames?.length ? { keywords: tagNames.join(", ") } : {}),
   });
 }
-
-// ---------------------------------------------------------------------------
-// BreadcrumbList
-// ---------------------------------------------------------------------------
 
 export interface BreadcrumbItem {
   name: string;
@@ -105,10 +87,6 @@ export function breadcrumbJsonLd(items: BreadcrumbItem[]): string {
     })),
   });
 }
-
-// ---------------------------------------------------------------------------
-// CollectionPage + ItemList (listing pages: category, tag, archive, home)
-// ---------------------------------------------------------------------------
 
 export interface CollectionItem {
   url: string;

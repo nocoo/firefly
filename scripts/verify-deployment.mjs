@@ -17,8 +17,9 @@ function validateRelease(sourceSha, imageManifest) {
   } catch {
     throw new Error("RELEASE_IMAGES must be valid JSON");
   }
-  if (!Array.isArray(releases) || releases.length !== 1)
+  if (!Array.isArray(releases) || releases.length !== 1) {
     throw new Error("expected exactly one deployed image");
+  }
   const [release] = releases;
   if (
     release?.service !== "web" ||
@@ -48,28 +49,25 @@ function validateTarget(target) {
   return url;
 }
 
-async function fetchResponse(fetchImpl, url) {
-  try {
-    return await fetchImpl(url, { signal: AbortSignal.timeout(10_000), redirect: "error" });
-  } catch (error) {
-    throw new Error(`request to ${url.pathname} failed: ${error.message}`, { cause: error });
-  }
-}
-
 async function verifyProduction({ target, originMarker, expectedVersion, fetchImpl, sleep }) {
   if (!originMarker) throw new Error("production verification requires DEPLOY_ORIGIN_MARKER");
-  const origin = validateTarget(target);
+  const liveUrl = new URL("/api/live", validateTarget(target));
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const liveResponse = await fetchResponse(fetchImpl, new URL("/api/live", origin));
-    const live = await liveResponse.json().catch(() => null);
+    let res;
+    try {
+      res = await fetchImpl(liveUrl, { signal: AbortSignal.timeout(10_000), redirect: "error" });
+    } catch (error) {
+      throw new Error(`request to ${liveUrl.pathname} failed: ${error.message}`, { cause: error });
+    }
+    const live = await res.json().catch(() => null);
     if (
-      liveResponse.status === 200 &&
+      res.status === 200 &&
       live?.status === "ok" &&
       live.component === "firefly" &&
       live.version === expectedVersion &&
       live.database?.connected === true &&
-      liveResponse.headers.get("x-firefly-origin") === originMarker &&
-      liveResponse.headers.get("cache-control") === "no-store"
+      res.headers.get("x-firefly-origin") === originMarker &&
+      res.headers.get("cache-control") === "no-store"
     ) {
       return `Production origin verified: ${originMarker}, Firefly ${expectedVersion}, database connected`;
     }
@@ -100,21 +98,18 @@ export async function verifyDeployment({
   throw new Error("DEPLOY_PHASE must be explicitly set to precutover or production");
 }
 
-async function main() {
+if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
   const [phase, target, originMarker] = process.argv.slice(2);
-  const message = await verifyDeployment({
+  verifyDeployment({
     phase,
     target,
     originMarker,
     sourceSha: process.env.SOURCE_SHA ?? "",
     imageManifest: process.env.RELEASE_IMAGES ?? "",
-  });
-  console.log(message);
-}
-
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
-  main().catch((error) => {
-    console.error(`Deployment verification failed: ${error.message}`);
-    process.exitCode = 1;
-  });
+  })
+    .then((msg) => console.log(msg))
+    .catch((error) => {
+      console.error(`Deployment verification failed: ${error.message}`);
+      process.exitCode = 1;
+    });
 }

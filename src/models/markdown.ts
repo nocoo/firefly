@@ -1,30 +1,17 @@
-// ---------------------------------------------------------------------------
-// Markdown → HTML renderer (server-side)
-// Uses `marked` for parsing with custom extensions for blog needs.
-// ---------------------------------------------------------------------------
-
 import { Marked, type MarkedExtension, type Token, type Tokens } from "marked";
 
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
-
 export interface RenderMarkdownOptions {
-  /** Rewrite <img> src to /_next/image proxy with srcset/sizes. Default: false */
   optimizeImages?: boolean;
-  /** Post title used as part of the alt text fallback for images without alt. */
   postTitle?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Image optimisation constants
-// ---------------------------------------------------------------------------
+export interface TocEntry {
+  depth: 2 | 3;
+  text: string;
+  id: string;
+}
 
-/**
- * Extract hostname from R2_PUBLIC_URL for image optimization whitelist.
- * Images from this domain are proxied through /_next/image for optimization.
- */
-const OPTIMIZABLE_HOSTS = (() => {
+function getOptimizableHosts(): string[] {
   const url = process.env.R2_PUBLIC_URL;
   if (!url) return [];
   try {
@@ -32,23 +19,20 @@ const OPTIMIZABLE_HOSTS = (() => {
   } catch {
     return [];
   }
-})();
+}
 
-/** Subset of Next.js default deviceSizes suitable for blog content. */
 const SRCSET_WIDTHS = [640, 828, 1080, 1920];
-
-/** Default width for the `src` attribute (fallback for browsers without srcset). */
 const DEFAULT_WIDTH = 1080;
-
-/** Quality parameter for the Next.js image proxy. */
 const IMAGE_QUALITY = 75;
-
-/** `sizes` attribute matching the blog content column width. */
 const CONTENT_SIZES = "(max-width: 900px) 100vw, min(75vw, 1000px)";
+const ALLOWED_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
+const TOC_SLUG_RE = /[^a-z0-9\u4e00-\u9fff]+/g;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const FOOTNOTE_LABEL = "[A-Za-z0-9_-]+";
+const FOOTNOTE_DEF_RE = new RegExp(`^ {0,3}\\[\\^(${FOOTNOTE_LABEL})\\]:[ \\t]*([^\\n]*)(?:\\n|$)`);
+const FOOTNOTE_DEF_START_RE = new RegExp(`\\n\\[\\^${FOOTNOTE_LABEL}\\]:`);
+const FOOTNOTE_REF_RE = new RegExp(`^\\[\\^(${FOOTNOTE_LABEL})\\](?!:)`);
+const NUMERIC_LABEL_RE = /^\d+$/;
 
 function escapeHtml(str: string): string {
   return str
@@ -58,18 +42,6 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
-
-/** Escape a string for safe use inside an HTML attribute value. */
-function escapeAttr(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-const ALLOWED_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 
 export function sanitizeUrl(url: string): string | null {
   const normalized = url.replace(/\p{Cc}/gu, "").trim();
@@ -87,53 +59,39 @@ export function sanitizeUrl(url: string): string | null {
   }
 }
 
-/** Extract filename (without extension) from a URL for use as alt text fallback. */
 function filenameFromUrl(url: string): string {
-  const pathname = new URL(url, "https://x").pathname;
-  const filename = pathname.split("/").pop() ?? "";
-  return filename.replace(/\.[^.]+$/, "");
+  const { pathname } = new URL(url, "https://x");
+  return pathname.slice(pathname.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
 }
 
-/** Build alt text fallback: "Post Title - filename" or just one of them. */
 function altFallback(url: string, postTitle?: string): string {
   const filename = filenameFromUrl(url);
   if (postTitle && filename) return `${postTitle} - ${filename}`;
   return postTitle || filename || "";
 }
 
-/** Check whether a URL points to one of our optimisable domains. */
 function isOptimizableUrl(url: string): boolean {
   try {
-    const { hostname } = new URL(url);
-    return OPTIMIZABLE_HOSTS.includes(hostname);
+    return getOptimizableHosts().includes(new URL(url).hostname);
   } catch {
     return false;
   }
 }
 
-/** Build a /_next/image proxy URL for a given source and width. */
 function nextImageUrl(src: string, width: number): string {
   return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${IMAGE_QUALITY}`;
 }
 
-// ---------------------------------------------------------------------------
-// GFM footnotes — `[^label]` refs + `[^label]: content` definitions
-// marked has no built-in footnotes; without this, `[^1]` stays literal text
-// and `[^1]: [title](url)` collapses into a paragraph instead of a list.
-// ---------------------------------------------------------------------------
-
-const FOOTNOTE_LABEL = "[A-Za-z0-9_-]+";
-const FOOTNOTE_DEF_RE = new RegExp(`^ {0,3}\\[\\^(${FOOTNOTE_LABEL})\\]:[ \\t]*([^\\n]*)(?:\\n|$)`);
-const FOOTNOTE_DEF_START_RE = new RegExp(`\\n\\[\\^${FOOTNOTE_LABEL}\\]:`);
-const FOOTNOTE_REF_RE = new RegExp(`^\\[\\^(${FOOTNOTE_LABEL})\\](?!:)`);
-const NUMERIC_LABEL_RE = /^\d+$/;
-
-interface FootnoteDef {
-  tokens: Token[];
+function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(TOC_SLUG_RE, "-")
+    .replace(/^-|-$/g, "");
 }
 
 function createFootnoteExtension(): MarkedExtension {
-  const defs = new Map<string, FootnoteDef>();
+  const defs = new Map<string, Token[]>();
   const refCount = new Map<string, number>();
 
   return {
@@ -142,18 +100,12 @@ function createFootnoteExtension(): MarkedExtension {
         name: "footnoteDef",
         level: "block",
         start(src) {
-          const match = src.match(FOOTNOTE_DEF_START_RE);
-          return match ? match.index : undefined;
+          return src.match(FOOTNOTE_DEF_START_RE)?.index;
         },
         tokenizer(src) {
           const match = FOOTNOTE_DEF_RE.exec(src);
           if (!match) return;
-          const label = match[1];
-          if (!defs.has(label)) {
-            defs.set(label, {
-              tokens: this.lexer.inlineTokens(match[2].trim()),
-            });
-          }
+          if (!defs.has(match[1])) defs.set(match[1], this.lexer.inlineTokens(match[2].trim()));
           return { type: "footnoteDef", raw: match[0] };
         },
         renderer() {
@@ -169,34 +121,30 @@ function createFootnoteExtension(): MarkedExtension {
         },
         tokenizer(src) {
           const match = FOOTNOTE_REF_RE.exec(src);
-          if (!match) return;
+          if (!match || !defs.has(match[1])) return;
           const label = match[1];
-          const def = defs.get(label);
-          if (!def) return;
           const n = (refCount.get(label) ?? 0) + 1;
           refCount.set(label, n);
-          const id = n === 1 ? `fnref-${label}` : `fnref-${label}-${n}`;
-          return { type: "footnoteRef", raw: match[0], label, id };
+          return {
+            type: "footnoteRef",
+            raw: match[0],
+            label,
+            id: n === 1 ? `fnref-${label}` : `fnref-${label}-${n}`,
+          };
         },
         renderer(token) {
-          const label = String(token.label);
-          const id = String(token.id);
-          return `<sup class="footnote-ref"><a href="#fn-${escapeAttr(label)}" id="${escapeAttr(id)}">${escapeHtml(label)}</a></sup>`;
+          const label = escapeHtml(String(token.label));
+          return `<sup class="footnote-ref"><a href="#fn-${label}" id="${escapeHtml(String(token.id))}">${label}</a></sup>`;
         },
       },
       {
         name: "footnoteSection",
         renderer(token) {
-          const items = token.items as {
-            label: string;
-            tokens: Token[];
-          }[];
-          if (!items.length) return "";
+          const items = token.items as { label: string; tokens: Token[] }[];
           const lis = items
-            .map((item) => {
-              const content = this.parser.parseInline(item.tokens);
-              const valueAttr = NUMERIC_LABEL_RE.test(item.label) ? ` value="${item.label}"` : "";
-              return `<li id="fn-${escapeAttr(item.label)}"${valueAttr}>${content}</li>`;
+            .map(({ label, tokens }) => {
+              const valueAttr = NUMERIC_LABEL_RE.test(label) ? ` value="${label}"` : "";
+              return `<li id="fn-${escapeHtml(label)}"${valueAttr}>${this.parser.parseInline(tokens)}</li>`;
             })
             .join("\n");
           return `<section class="footnotes" aria-label="参考文献">\n<hr class="blog-hr">\n<ol>\n${lis}\n</ol>\n</section>\n`;
@@ -207,20 +155,17 @@ function createFootnoteExtension(): MarkedExtension {
       processAllTokens(tokens) {
         if (defs.size === 0) return tokens;
         const firstDef = tokens.findIndex((t) => t.type === "footnoteDef");
-        if (firstDef > 0) {
+        for (
           let i = firstDef - 1;
-          while (i >= 0 && (tokens[i].type === "space" || tokens[i].type === "hr")) {
-            tokens.splice(i, 1);
-            i -= 1;
-          }
+          i >= 0 && (tokens[i].type === "space" || tokens[i].type === "hr");
+          i--
+        ) {
+          tokens.splice(i, 1);
         }
         tokens.push({
           type: "footnoteSection",
           raw: "",
-          items: [...defs.entries()].map(([label, def]) => ({
-            label,
-            tokens: def.tokens,
-          })),
+          items: [...defs.entries()].map(([label, t]) => ({ label, tokens: t })),
         });
         return tokens;
       },
@@ -228,148 +173,65 @@ function createFootnoteExtension(): MarkedExtension {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Custom renderer
-// ---------------------------------------------------------------------------
-
 function createRenderer(optimizeImages: boolean, postTitle?: string): MarkedExtension {
   return {
     renderer: {
-      hr(): string {
-        return '<hr class="blog-hr">\n';
-      },
+      hr: () => '<hr class="blog-hr">\n',
 
       heading({ tokens, depth }: Tokens.Heading): string {
-        // Use parseInline to render inline tokens through our custom html()
-        // renderer, which escapes dangerous HTML tags in the text content.
         const rendered = this.parser.parseInline(tokens);
-        const id = rendered
-          .toLowerCase()
-          .replace(/<[^>]+>/g, "")
-          .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
-          .replace(/^-|-$/g, "");
-        return `<h${depth} id="${id}">${rendered}</h${depth}>\n`;
+        return `<h${depth} id="${slugifyHeading(rendered)}">${rendered}</h${depth}>\n`;
       },
 
       link({ href, tokens }: Tokens.Link): string {
         const safeHref = sanitizeUrl(href);
-        // Render inline tokens (bold, code, etc.) through parseInline so
-        // that any inline HTML goes through our html() escaper.
         const rendered = this.parser.parseInline(tokens);
         if (!safeHref) return rendered;
-
-        const isExternal = /^https?:\/\//i.test(safeHref);
-        const attrs = isExternal ? ` target="_blank" rel="noopener noreferrer"` : "";
-        return `<a href="${escapeAttr(safeHref)}"${attrs}>${rendered}</a>`;
+        const attrs = /^https?:\/\//i.test(safeHref)
+          ? ' target="_blank" rel="noopener noreferrer"'
+          : "";
+        return `<a href="${escapeHtml(safeHref)}"${attrs}>${rendered}</a>`;
       },
 
       image({ href, text, title }: Tokens.Image): string {
         const safeHref = sanitizeUrl(href);
         if (!safeHref) return "";
+        const alt = ` alt="${escapeHtml(text || title || altFallback(safeHref, postTitle))}"`;
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
 
-        // alt: explicit text > title > filename extracted from URL
-        const altText = text || title || altFallback(safeHref, postTitle);
-        const alt = ` alt="${escapeAttr(altText)}"`;
-        const titleAttr = title ? ` title="${escapeAttr(title)}"` : "";
-
-        // Optimised mode: rewrite internal images to /_next/image proxy
         if (optimizeImages && isOptimizableUrl(safeHref)) {
-          const escapedOriginal = escapeAttr(safeHref);
-          const src = escapeAttr(nextImageUrl(safeHref, DEFAULT_WIDTH));
+          const src = escapeHtml(nextImageUrl(safeHref, DEFAULT_WIDTH));
           const srcset = SRCSET_WIDTHS.map(
-            (w) => `${escapeAttr(nextImageUrl(safeHref, w))} ${w}w`,
+            (w) => `${escapeHtml(nextImageUrl(safeHref, w))} ${w}w`,
           ).join(", ");
-
-          return (
-            `<img src="${src}"` +
-            ` srcset="${srcset}"` +
-            ` sizes="${CONTENT_SIZES}"` +
-            `${alt}${titleAttr}` +
-            ` loading="lazy"` +
-            ` decoding="async"` +
-            ` data-original-src="${escapedOriginal}">`
-          );
+          return `<img src="${src}" srcset="${srcset}" sizes="${CONTENT_SIZES}"${alt}${titleAttr} loading="lazy" decoding="async" data-original-src="${escapeHtml(safeHref)}">`;
         }
-
-        return `<img src="${escapeAttr(safeHref)}"${alt}${titleAttr} loading="lazy">`;
+        return `<img src="${escapeHtml(safeHref)}"${alt}${titleAttr} loading="lazy">`;
       },
 
       code({ text, lang }: Tokens.Code): string {
-        const escaped = escapeHtml(text);
-        const langAttr = lang ? ` class="language-${escapeAttr(lang)}"` : "";
-        const langData = lang ? ` data-lang="${escapeAttr(lang)}"` : "";
-        // Wrap with data attributes so the client-side enhancer (see
-        // CodeBlockActions) can attach a copy button and surface the language
-        // label without re-parsing the source.
-        return `<pre class="blog-code-block"${langData}><code${langAttr}>${escaped}</code></pre>\n`;
+        const safeLang = lang ? escapeHtml(lang) : "";
+        const langAttr = safeLang ? ` class="language-${safeLang}"` : "";
+        const langData = safeLang ? ` data-lang="${safeLang}"` : "";
+        return `<pre class="blog-code-block"${langData}><code${langAttr}>${escapeHtml(text)}</code></pre>\n`;
       },
 
       html(token: Tokens.HTML | Tokens.Tag): string {
-        // Escape raw HTML to prevent XSS
         return escapeHtml(token.text);
       },
     },
   };
 }
 
-function getMarked(optimizeImages: boolean, postTitle?: string): Marked {
-  return new Marked(createRenderer(optimizeImages, postTitle), createFootnoteExtension());
-}
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-/**
- * Render markdown to HTML.
- * - Adds heading IDs for anchor links
- * - External links open in new tab with noopener
- * - Images get lazy loading
- * - Code blocks get language class
- * - GFM footnotes (`[^1]` / `[^1]: …`) become superscripts + a bottom list
- * - HTML is escaped to prevent XSS
- *
- * When `options.optimizeImages` is true, internal image URLs are rewritten to
- * use the Next.js `/_next/image` proxy with `srcset`/`sizes` for responsive
- * delivery and automatic WebP/AVIF conversion. External URLs are untouched.
- */
 export function renderMarkdown(markdown: string, options?: RenderMarkdownOptions): string {
   if (!markdown) return "";
-
-  const optimize = options?.optimizeImages ?? false;
-  const result = getMarked(optimize, options?.postTitle).parse(markdown, { async: false });
-  return (typeof result === "string" ? result : "").trim();
+  const marked = new Marked(
+    createRenderer(options?.optimizeImages ?? false, options?.postTitle),
+    createFootnoteExtension(),
+  );
+  return (marked.parse(markdown, { async: false }) as string).trim();
 }
 
-// ---------------------------------------------------------------------------
-// Table of Contents
-// ---------------------------------------------------------------------------
-
-export interface TocEntry {
-  /** Heading depth: 2 for `##`, 3 for `###`. We skip h1 (the post title) and
-   *  h4+ (too deep to be useful in a sidebar TOC). */
-  depth: 2 | 3;
-  /** Plain-text title with markdown stripped. */
-  text: string;
-  /** Anchor id matching the rendered `<h2 id>` / `<h3 id>` produced by the
-   *  same slug rule used by `createRenderer.heading()`. */
-  id: string;
-}
-
-const TOC_SLUG_RE = /[^a-z0-9一-鿿]+/g;
-
-/** Slugify a heading title using the same rule as the heading renderer above
- *  so TOC anchors and rendered ids stay in lockstep. */
-function slugifyHeading(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/<[^>]+>/g, "")
-    .replace(TOC_SLUG_RE, "-")
-    .replace(/^-|-$/g, "");
-}
-
-/** Strip inline markdown emphasis / code / links to plain text for the TOC
- *  label. Keep this conservative — we render the label as text, not HTML. */
 function stripInlineMarkdown(text: string): string {
   return text
     .replace(/`([^`]+)`/g, "$1")
@@ -381,21 +243,11 @@ function stripInlineMarkdown(text: string): string {
     .replace(/<[^>]+>/g, "");
 }
 
-/**
- * Extract the table of contents from markdown source — h2 and h3 only.
- *
- * Scans line-by-line for ATX headings (`## Foo`, `### Bar`). Setext (==/--
- * underline) is not used in this codebase, so we don't bother with it.
- * Skips fenced code blocks so a `### inside JS` example doesn't bleed into
- * the TOC.
- */
 export function extractToc(markdown: string): TocEntry[] {
   if (!markdown) return [];
-
   const entries: TocEntry[] = [];
-  const lines = markdown.split("\n");
   let inFence = false;
-  for (const raw of lines) {
+  for (const raw of markdown.split("\n")) {
     const line = raw.trimEnd();
     if (line.startsWith("```") || line.startsWith("~~~")) {
       inFence = !inFence;
@@ -404,12 +256,10 @@ export function extractToc(markdown: string): TocEntry[] {
     if (inFence) continue;
     const m = line.match(/^(#{2,3})\s+(.+?)\s*#*\s*$/);
     if (!m) continue;
-    const depth = m[1].length === 2 ? 2 : 3;
     const text = stripInlineMarkdown(m[2]).trim();
-    if (!text) continue;
-    const id = slugifyHeading(text);
+    const id = text ? slugifyHeading(text) : "";
     if (!id) continue;
-    entries.push({ depth, text, id });
+    entries.push({ depth: m[1].length === 2 ? 2 : 3, text, id });
   }
   return entries;
 }

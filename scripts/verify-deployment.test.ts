@@ -3,248 +3,138 @@ import { describe, expect, it, vi } from "bun:test";
 import { verifyDeployment } from "./verify-deployment.mjs";
 
 const sourceSha = "a".repeat(40);
-const imageManifest = JSON.stringify([
-  {
-    service: "web",
-    image: "ghcr.io/nocoo/firefly",
-    digest: `sha256:${"b".repeat(64)}`,
-    sourceSha,
-  },
-]);
+const digest = `sha256:${"b".repeat(64)}`;
+const manifest = (overrides = {}) =>
+  JSON.stringify([
+    { service: "web", image: "ghcr.io/nocoo/firefly", digest, sourceSha, ...overrides },
+  ]);
 const expectedVersion = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ).version;
-const releaseWorkflow = readFileSync(
+const workflow = readFileSync(
   new URL("../.github/workflows/pipeline.yml", import.meta.url),
   "utf8",
 );
-const productionOriginMarker = "jp4";
+const marker = "jp4";
 
-function options(overrides: Record<string, unknown> = {}) {
-  return {
-    phase: "precutover",
-    sourceSha,
-    imageManifest,
+const opts = (overrides: Record<string, unknown> = {}) =>
+  ({ phase: "precutover", sourceSha, imageManifest: manifest(), ...overrides }) as Parameters<
+    typeof verifyDeployment
+  >[0];
+const prodOpts = (overrides: Record<string, unknown> = {}) =>
+  opts({
+    phase: "production",
+    target: "https://lizheng.blog",
+    originMarker: marker,
+    sleep: vi.fn(),
     ...overrides,
-  } as Parameters<typeof verifyDeployment>[0];
-}
+  });
+
+const validBody = {
+  status: "ok",
+  component: "firefly",
+  version: expectedVersion,
+  database: { connected: true },
+};
+const validHeaders = { "x-firefly-origin": marker, "Cache-Control": "no-store" };
 
 describe("deployment verification", () => {
   it("precutover verifies only the release manifest and never calls the public origin", async () => {
     const fetchImpl = vi.fn();
     await expect(
-      verifyDeployment(
-        options({
-          target: "https://lizheng.blog",
-          fetchImpl,
-        }),
-      ),
+      verifyDeployment(opts({ target: "https://lizheng.blog", fetchImpl })),
     ).resolves.toContain(`${sourceSha}; public origin was not contacted`);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("fails closed for missing phase, source proof, or image digest", async () => {
-    await expect(verifyDeployment(options({ phase: undefined }))).rejects.toThrow("DEPLOY_PHASE");
-    await expect(verifyDeployment(options({ sourceSha: "main" }))).rejects.toThrow(
-      "full commit SHA",
-    );
-    await expect(verifyDeployment(options({ imageManifest: "{}" }))).rejects.toThrow("exactly one");
-    await expect(
-      verifyDeployment(
-        options({
-          imageManifest: JSON.stringify([
-            {
-              service: "web",
-              image: "ghcr.io/nocoo/firefly",
-              digest: "latest",
-              sourceSha,
-            },
-          ]),
-        }),
-      ),
-    ).rejects.toThrow("release manifest");
-    await expect(
-      verifyDeployment(
-        options({
-          imageManifest: JSON.stringify([
-            {
-              service: "web",
-              image: "ghcr.io/nocoo/firefly",
-              digest: `sha256:${"b".repeat(64)}`,
-              sourceSha: "c".repeat(40),
-            },
-          ]),
-        }),
-      ),
-    ).rejects.toThrow("release manifest");
-  });
-
-  it("requires a non-empty origin marker and a configured HTTPS origin in production", async () => {
+  it.each([
+    [{ phase: undefined }, "DEPLOY_PHASE"],
+    [{ sourceSha: "main" }, "full commit SHA"],
+    [{ imageManifest: "{}" }, "exactly one"],
+    [{ imageManifest: manifest({ digest: "latest" }) }, "release manifest"],
+    [{ imageManifest: manifest({ sourceSha: "c".repeat(40) }) }, "release manifest"],
+    [{ phase: "production", target: "https://example.com" }, "DEPLOY_ORIGIN_MARKER"],
+    [{ phase: "production", originMarker: "" }, "DEPLOY_ORIGIN_MARKER"],
+    [{ phase: "production", originMarker: marker }, "DEPLOY_URL is required"],
+    [
+      { phase: "production", target: "http://localhost", originMarker: marker },
+      "canonical https://lizheng.blog",
+    ],
+    [
+      { phase: "production", target: "https://lizheng.blog/old", originMarker: marker },
+      "without a path",
+    ],
+  ])("fails closed for invalid config %o", async (overrides, expected) => {
     const fetchImpl = vi.fn();
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          target: "https://example.com",
-          fetchImpl,
-        }),
-      ),
-    ).rejects.toThrow("DEPLOY_ORIGIN_MARKER");
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          originMarker: "",
-          fetchImpl,
-        }),
-      ),
-    ).rejects.toThrow("DEPLOY_ORIGIN_MARKER");
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          originMarker: productionOriginMarker,
-          fetchImpl,
-        }),
-      ),
-    ).rejects.toThrow("DEPLOY_URL is required");
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          target: "http://localhost",
-          originMarker: productionOriginMarker,
-          fetchImpl,
-        }),
-      ),
-    ).rejects.toThrow("canonical https://lizheng.blog");
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          target: "https://lizheng.blog/old",
-          originMarker: productionOriginMarker,
-          fetchImpl,
-        }),
-      ),
-    ).rejects.toThrow("without a path");
+    await expect(verifyDeployment(opts({ ...overrides, fetchImpl }))).rejects.toThrow(expected);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("pins private checks to the intended host, HTTPS forwarding, image version, no redirects and no-store", () => {
-    expect(releaseWorkflow).toContain("class NoRedirect(urllib.request.HTTPRedirectHandler):");
-    expect(releaseWorkflow).toContain("opener = urllib.request.build_opener(NoRedirect())");
-    expect(releaseWorkflow).toContain("'Host': 'lizheng.blog'");
-    expect(releaseWorkflow).toContain("'X-Forwarded-Proto': 'https'");
-    expect(releaseWorkflow).toContain("headers.get('Cache-Control') == 'no-store'");
-    expect(releaseWorkflow).toContain("live.get('version') != version");
-    expect(releaseWorkflow).toContain(
+  it("pins private checks in pipeline.yml to host, HTTPS, version, no redirects, and no-store", () => {
+    for (const needle of [
+      "class NoRedirect(urllib.request.HTTPRedirectHandler):",
+      "opener = urllib.request.build_opener(NoRedirect())",
+      "'Host': 'lizheng.blog'",
+      "'X-Forwarded-Proto': 'https'",
+      "headers.get('Cache-Control') == 'no-store'",
+      "live.get('version') != version",
       "JSON.parse(require('fs').readFileSync('/app/package.json')).version",
-    );
-  });
-
-  it("rejects redirects rather than accepting an old or unexpected production origin", async () => {
-    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("redirect mode is error"));
-    await expect(
-      verifyDeployment(
-        options({
-          phase: "production",
-          target: "https://lizheng.blog",
-          originMarker: productionOriginMarker,
-          fetchImpl,
-          sleep: vi.fn(),
-        }),
-      ),
-    ).rejects.toThrow("request to /api/live failed");
-    expect(fetchImpl).toHaveBeenCalledWith(
-      new URL("https://lizheng.blog/api/live"),
-      expect.objectContaining({ redirect: "error" }),
-    );
-  });
-
-  it("requires matching response identity, exact package version and live database health", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          status: "ok",
-          component: "firefly",
-          version: expectedVersion,
-          database: { connected: true },
-        }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
-            "x-firefly-origin": productionOriginMarker,
-            "Cache-Control": "no-store",
-          },
-        },
-      ),
-    );
-    const message = await verifyDeployment(
-      options({
-        phase: "production",
-        target: "https://lizheng.blog",
-        originMarker: productionOriginMarker,
-        fetchImpl,
-        sleep: vi.fn(),
-      }),
-    );
-    expect(message).toContain(`Production origin verified: ${productionOriginMarker}`);
-    expect(message).toContain(`Firefly ${expectedVersion}`);
-    expect(fetchImpl).toHaveBeenCalledWith(
-      new URL("https://lizheng.blog/api/live"),
-      expect.objectContaining({ redirect: "error" }),
-    );
-
-    const validBody = {
-      status: "ok",
-      component: "firefly",
-      version: expectedVersion,
-      database: { connected: true },
-    };
-    const validHeaders = {
-      "x-firefly-origin": productionOriginMarker,
-      "Cache-Control": "no-store",
-    };
-    for (const variant of [
-      { body: { ...validBody, version: "0.0.0" }, headers: validHeaders, status: 200 },
-      {
-        body: { ...validBody, database: { connected: false } },
-        headers: validHeaders,
-        status: 200,
-      },
-      { body: { ...validBody, component: "other" }, headers: validHeaders, status: 200 },
-      { body: { ...validBody, status: "error" }, headers: validHeaders, status: 200 },
-      { body: validBody, headers: { ...validHeaders, "x-firefly-origin": "jp2" }, status: 200 },
-      { body: validBody, headers: { ...validHeaders, "x-firefly-origin": "railway" }, status: 200 },
-      {
-        body: validBody,
-        headers: { ...validHeaders, "Cache-Control": "public, max-age=0" },
-        status: 200,
-      },
-      { body: validBody, headers: validHeaders, status: 503 },
     ]) {
-      const wrongIdentity = vi.fn().mockImplementation(() =>
-        Promise.resolve(
-          new Response(JSON.stringify(variant.body), {
-            status: variant.status,
-            headers: variant.headers,
-          }),
-        ),
-      );
-      await expect(
-        verifyDeployment(
-          options({
-            phase: "production",
-            target: "https://lizheng.blog",
-            originMarker: productionOriginMarker,
-            fetchImpl: wrongIdentity,
-            sleep: vi.fn(),
-          }),
-        ),
-      ).rejects.toThrow(`did not prove ${productionOriginMarker} origin`);
-      expect(wrongIdentity).toHaveBeenCalledTimes(5);
+      expect(workflow).toContain(needle);
     }
+  });
+
+  it("rejects redirects rather than accepting an unexpected production origin", async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("redirect mode is error"));
+    await expect(verifyDeployment(prodOpts({ fetchImpl }))).rejects.toThrow(
+      "request to /api/live failed",
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      new URL("https://lizheng.blog/api/live"),
+      expect.objectContaining({ redirect: "error" }),
+    );
+  });
+
+  it("accepts matching identity, exact package version, and live database health", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(validBody), { status: 200, headers: validHeaders }),
+      );
+    const msg = await verifyDeployment(prodOpts({ fetchImpl }));
+    expect(msg).toContain(`Production origin verified: ${marker}`);
+    expect(msg).toContain(`Firefly ${expectedVersion}`);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      new URL("https://lizheng.blog/api/live"),
+      expect.objectContaining({ redirect: "error" }),
+    );
+  });
+
+  it.each([
+    { body: { ...validBody, version: "0.0.0" }, headers: validHeaders, status: 200 },
+    { body: { ...validBody, database: { connected: false } }, headers: validHeaders, status: 200 },
+    { body: { ...validBody, component: "other" }, headers: validHeaders, status: 200 },
+    { body: { ...validBody, status: "error" }, headers: validHeaders, status: 200 },
+    { body: validBody, headers: { ...validHeaders, "x-firefly-origin": "jp2" }, status: 200 },
+    { body: validBody, headers: { ...validHeaders, "x-firefly-origin": "railway" }, status: 200 },
+    {
+      body: validBody,
+      headers: { ...validHeaders, "Cache-Control": "public, max-age=0" },
+      status: 200,
+    },
+    { body: validBody, headers: validHeaders, status: 503 },
+  ])("retries and rejects mismatched /api/live variant %o", async (variant) => {
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(variant.body), {
+          status: variant.status,
+          headers: variant.headers,
+        }),
+      ),
+    );
+    await expect(verifyDeployment(prodOpts({ fetchImpl }))).rejects.toThrow(
+      `did not prove ${marker} origin`,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 });

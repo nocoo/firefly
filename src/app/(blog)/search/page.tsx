@@ -20,60 +20,43 @@ export default async function SearchPage({
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   const { q, page } = await searchParams;
-  const searchForm = (
-    <form
-      action="/search"
-      method="get"
-      className="journal-search-form"
-      role="search"
-      aria-label="站内文章"
-    >
-      <Search aria-hidden="true" strokeWidth={1.5} />
-      <input
-        name="q"
-        type="search"
-        defaultValue={q ?? ""}
-        aria-label="关键词"
-        placeholder="想读点什么？"
-      />
-      <button type="submit">
-        搜索 <span aria-hidden="true">↗</span>
-      </button>
-    </form>
-  );
+  const query = q?.trim();
+  const parsed = page ? parseInt(page, 10) : 1;
+  const currentPage = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  const result = query
+    ? await searchPosts(getDb(), { query, page: currentPage, pageSize: PAGE_SIZE })
+    : null;
 
-  if (!q?.trim()) {
-    return (
-      <div className="blog-search-results">
-        <ListPageHeader title="搜索" />
-        {searchForm}
+  return (
+    <div className="blog-search-results">
+      <ListPageHeader title={result ? `搜索 "${q}" 共 ${result.total} 条结果` : "搜索"} />
+      <form
+        action="/search"
+        method="get"
+        className="journal-search-form"
+        role="search"
+        aria-label="站内文章"
+      >
+        <Search aria-hidden="true" strokeWidth={1.5} />
+        <input
+          name="q"
+          type="search"
+          defaultValue={q ?? ""}
+          aria-label="关键词"
+          placeholder="想读点什么？"
+        />
+        <button type="submit">
+          搜索 <span aria-hidden="true">↗</span>
+        </button>
+      </form>
+
+      {!result ? (
         <EmptyState
           icon={Search}
           message="输入关键词搜索文章。"
           action={{ label: "返回首页", href: "/" }}
         />
-      </div>
-    );
-  }
-
-  const db = getDb();
-  const parsed = page ? parseInt(page, 10) : 1;
-  const currentPage = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-
-  const result = await searchPosts(db, {
-    query: q.trim(),
-    page: currentPage,
-    pageSize: PAGE_SIZE,
-  });
-
-  const totalPages = Math.ceil(result.total / PAGE_SIZE);
-
-  return (
-    <div className="blog-search-results">
-      <ListPageHeader title={`搜索 "${q}" 共 ${result.total} 条结果`} />
-      {searchForm}
-
-      {result.posts.length === 0 ? (
+      ) : result.posts.length === 0 ? (
         <EmptyState
           icon={Search}
           message="未找到相关结果，请尝试其他关键词。"
@@ -91,12 +74,11 @@ export default async function SearchPage({
               />
             ))}
           </section>
-
           <Pagination
             currentPage={currentPage}
-            totalPages={totalPages}
+            totalPages={Math.ceil(result.total / PAGE_SIZE)}
             basePath="/search"
-            searchParams={{ q }}
+            searchParams={{ q: q ?? "" }}
           />
         </>
       )}

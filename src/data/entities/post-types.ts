@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Post entity input/output types (D5: camelCase)
-// ---------------------------------------------------------------------------
-
 import type { PostStatus, PostWithAgent } from "@/models/types";
 
 export interface CreatePostInput {
@@ -27,7 +23,6 @@ export interface UpdatePostInput {
   title?: string | undefined;
   slug?: string | undefined;
   content?: string | undefined;
-  /** Pass null to clear and auto-regenerate from content. */
   excerpt?: string | null | undefined;
   status?: PostStatus | undefined;
   categoryId?: string | null | undefined;
@@ -98,7 +93,6 @@ export interface RelatedPost {
 
 export interface SearchPostsOptions {
   query: string;
-  /** Pass a status to filter, null to search all statuses, or omit for default "published". */
   status?: PostStatus | null | undefined;
   page?: number | undefined;
   pageSize?: number | undefined;
@@ -127,7 +121,6 @@ export interface FtsSyncDelete {
 
 export type FtsSyncInput = FtsSyncUpsert | FtsSyncDelete;
 
-// Shared view query joining categories + ai_agents (used in list/get/by-slug)
 export const VIEW_QUERY = `
   SELECT p.*, c.name AS category_name, c.slug AS category_slug,
          a.name AS agent_name, a.slug AS agent_slug, a.avatar_version AS agent_avatar_version,

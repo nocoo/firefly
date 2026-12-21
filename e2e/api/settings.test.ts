@@ -1,58 +1,44 @@
-/**
- * L2 API E2E — Settings endpoints
- *
- * Covers: GET /api/settings, PUT /api/settings
- *
- * Note: GET /api/settings is not proxy-protected (proxy only guards POST/PUT/DELETE/PATCH).
- * PUT /api/settings IS proxy-protected but E2E_SKIP_AUTH=true bypasses it.
- */
-const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17028";
+import { api } from "./client";
 
-describe("GET /api/settings", () => {
-  it("returns site settings", async () => {
-    const res = await fetch(`${BASE}/api/settings`);
+describe("Settings API", () => {
+  it("GET /api/settings returns site settings", async () => {
+    const { res, data } = await api.get("/api/settings");
     expect(res.status).toBe(200);
-
-    const body = await res.json();
-    // Settings should have postsPerPage at minimum
-    expect(body).toHaveProperty("postsPerPage");
+    expect(data).toHaveProperty("postsPerPage");
   });
-});
 
-describe("PUT /api/settings", () => {
-  it("round-trips WeChat settings and preserves unrelated fields on partial updates", async () => {
-    const original = await (await fetch(`${BASE}/api/settings`)).json();
-    const update = (body: unknown) =>
-      fetch(`${BASE}/api/settings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+  it("PUT /api/settings round-trips WeChat settings and postsPerPage", async () => {
+    const { data: original } = await api.get("/api/settings");
     try {
-      const response = await update({
+      const set = await api.put("/api/settings", {
         wechat_name: "Configured account",
         wechat_qr_image_url: "/journal-wechat-qr.svg",
         wechat_avatar_url: "https://example.com/avatar.png",
       });
-      expect(response.status).toBe(200);
-      const settings = await response.json();
-      expect(settings.wechatName).toBe("Configured account");
-      expect(settings.wechatQrImageUrl).toBe("/journal-wechat-qr.svg");
-      expect(settings.wechatAvatarUrl).toBe("https://example.com/avatar.png");
-      expect(settings.siteName).toBe(original.siteName);
-      const partial = await update({ wechat_avatar_url: "" });
-      expect(partial.status).toBe(200);
-      expect((await partial.json()).wechatName).toBe("Configured account");
+      expect(set.res.status).toBe(200);
+      expect(set.data).toMatchObject({
+        wechatName: "Configured account",
+        wechatQrImageUrl: "/journal-wechat-qr.svg",
+        wechatAvatarUrl: "https://example.com/avatar.png",
+        siteName: original.siteName,
+      });
+
+      const partial = await api.put("/api/settings", { wechat_avatar_url: "" });
+      expect(partial.res.status).toBe(200);
+      expect(partial.data.wechatName).toBe("Configured account");
+
+      const nextPerPage = original.postsPerPage === 10 ? 15 : 10;
+      const perPage = await api.put("/api/settings", { postsPerPage: nextPerPage });
+      expect(perPage.res.status).toBe(200);
+      expect(perPage.data.postsPerPage).toBe(nextPerPage);
     } finally {
-      expect(
-        (
-          await update({
-            wechat_name: original.wechatName,
-            wechat_qr_image_url: original.wechatQrImageUrl,
-            wechat_avatar_url: original.wechatAvatarUrl,
-          })
-        ).status,
-      ).toBe(200);
+      const restore = await api.put("/api/settings", {
+        wechat_name: original.wechatName,
+        wechat_qr_image_url: original.wechatQrImageUrl,
+        wechat_avatar_url: original.wechatAvatarUrl,
+        postsPerPage: original.postsPerPage,
+      });
+      expect(restore.res.status).toBe(200);
     }
   });
 
@@ -62,46 +48,8 @@ describe("PUT /api/settings", () => {
     { wechat_qr_image_url: "data:image/png;base64,test" },
     { wechat_name: "x".repeat(256) },
     { wechat_name: null },
-  ])("rejects invalid WeChat settings", async (body) => {
-    const response = await fetch(`${BASE}/api/settings`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    expect(response.status).toBe(400);
-  });
-
-  it("updates postsPerPage setting", async () => {
-    // Read current value
-    const getRes = await fetch(`${BASE}/api/settings`);
-    const original = await getRes.json();
-
-    // Update to a different value
-    const newValue = original.postsPerPage === 10 ? 15 : 10;
-    const putRes = await fetch(`${BASE}/api/settings`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ postsPerPage: newValue }),
-    });
-    expect(putRes.status).toBe(200);
-
-    const updated = await putRes.json();
-    expect(updated.postsPerPage).toBe(newValue);
-
-    // Restore original value
-    await fetch(`${BASE}/api/settings`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ postsPerPage: original.postsPerPage }),
-    });
-  });
-
-  it("rejects non-integer postsPerPage", async () => {
-    const res = await fetch(`${BASE}/api/settings`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ postsPerPage: "not-a-number" }),
-    });
-    expect(res.status).toBe(400);
+    { postsPerPage: "not-a-number" },
+  ])("PUT /api/settings rejects invalid payload %o", async (body) => {
+    expect((await api.put("/api/settings", body)).res.status).toBe(400);
   });
 });

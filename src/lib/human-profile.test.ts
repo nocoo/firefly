@@ -1,92 +1,55 @@
-import { describe, expect, it, vi } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Human } from "@/models/types";
 import { findPublicProfile, hashNormalizedEmail, parseProfileQuery } from "./human-profile";
 
-vi.mock("./human-avatar", () => ({
-  getHumanAvatarUrl: vi.fn((id: string, version: string | null) =>
-    version ? `https://cdn.test/humans/${id}/${version}/avatar-80.jpg` : null,
-  ),
-}));
-
-const now = 1_700_000_000;
-
-function human(overrides: Partial<Human> = {}): Human {
-  return {
-    id: "human-1",
-    name: "Li Zheng",
-    slug: "li-zheng",
-    description: null,
-    email: "li@example.com",
-    profile_public: 1,
-    avatar_version: "v1",
-    created_at: now,
-    updated_at: now,
-    ...overrides,
-  };
-}
-
-describe("parseProfileQuery", () => {
-  it("prefers hash when both email and hash are present", () => {
-    const hash = "a".repeat(64);
-    expect(parseProfileQuery("li@example.com", hash)).toEqual({
-      kind: "hash",
-      value: hash,
-    });
-  });
-
-  it("treats a non-64-hex hash as missing", () => {
-    expect(parseProfileQuery("li@example.com", "not-a-hash")).toEqual({
-      kind: "none",
-      value: null,
-    });
-  });
-
-  it("treats an empty hash as invalid even when email is present", () => {
-    expect(parseProfileQuery("li@example.com", "")).toEqual({
-      kind: "none",
-      value: null,
-    });
-  });
-
-  it("normalizes email when hash is absent", () => {
-    expect(parseProfileQuery("  LI@Example.COM ", null)).toEqual({
-      kind: "email",
-      value: "li@example.com",
-    });
-  });
+const human = (overrides: Partial<Human> = {}): Human => ({
+  id: "h1",
+  name: "Li Zheng",
+  slug: "li-zheng",
+  description: null,
+  email: "li@example.com",
+  profile_public: 1,
+  avatar_version: "v1",
+  created_at: 1,
+  updated_at: 1,
+  ...overrides,
 });
 
-describe("findPublicProfile", () => {
-  it("returns name and avatar for an opted-in human", () => {
-    const result = findPublicProfile([human()], {
-      kind: "email",
-      value: "li@example.com",
-    });
-    expect(result).toEqual({
+describe("human-profile", () => {
+  beforeEach(() => {
+    vi.stubEnv("R2_PUBLIC_URL", "https://cdn.test");
+    vi.stubEnv("R2_KEY_PREFIX", "uploads/firefly/");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["li@example.com", "a".repeat(64), { kind: "hash", value: "a".repeat(64) }],
+    ["li@example.com", "not-a-hash", { kind: "none", value: null }],
+    ["li@example.com", "", { kind: "none", value: null }],
+    ["  LI@Example.COM ", null, { kind: "email", value: "li@example.com" }],
+    [null, null, { kind: "none", value: null }],
+  ])("parseProfileQuery(%j, %j)", (email, hash, expected) => {
+    expect(parseProfileQuery(email, hash)).toEqual(expected as never);
+  });
+
+  it("finds public human by email/hash and hides non-public or missing records", () => {
+    const h = human();
+    expect(findPublicProfile([h], { kind: "email", value: "li@example.com" })).toEqual({
       name: "Li Zheng",
-      avatar: "https://cdn.test/humans/human-1/v1/avatar-80.jpg",
+      avatar: "https://cdn.test/uploads/firefly/humans/h1/v1/avatar-80.jpg",
     });
-  });
-
-  it("returns empty payload when the human is not public", () => {
-    const result = findPublicProfile([human({ profile_public: 0 })], {
-      kind: "email",
-      value: "li@example.com",
+    expect(
+      findPublicProfile([h], { kind: "hash", value: hashNormalizedEmail("li@example.com") }).name,
+    ).toBe("Li Zheng");
+    expect(findPublicProfile([h], { kind: "none", value: null })).toEqual({
+      name: null,
+      avatar: null,
     });
-    expect(result).toEqual({ name: null, avatar: null });
-  });
-
-  it("matches by sha256 of the normalized email", () => {
-    const hash = hashNormalizedEmail("li@example.com");
-    const result = findPublicProfile([human()], { kind: "hash", value: hash });
-    expect(result.name).toBe("Li Zheng");
-  });
-
-  it("does not match an agent-shaped record without a public email", () => {
-    const result = findPublicProfile([human({ email: null, name: "Claude Daily" })], {
-      kind: "email",
-      value: "agent@example.com",
-    });
-    expect(result).toEqual({ name: null, avatar: null });
+    expect(
+      findPublicProfile([human({ profile_public: 0 })], { kind: "email", value: "li@example.com" }),
+    ).toEqual({ name: null, avatar: null });
+    expect(
+      findPublicProfile([human({ email: null })], { kind: "email", value: "a@e.com" }),
+    ).toEqual({ name: null, avatar: null });
   });
 });

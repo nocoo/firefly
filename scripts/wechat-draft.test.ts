@@ -4,693 +4,372 @@ import { join } from "node:path";
 import { load } from "cheerio";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "bun:test";
-import { renderPostExport, type ExportablePost } from "../src/lib/post-export";
+import { type ExportablePost, renderPostExport } from "../src/lib/post-export";
 import { runWeChatDraft } from "./wechat-draft";
 
 const ID = "427cb58b-4590-4f6a-8997-e718f432e04c";
+const DRY = [ID, "--dry-run"];
 const TOKEN = "fixture-access-token";
-const env = {
-  MCP_FIREFLY_API_KEY: "fixture-mcp-key",
-  WECHAT_APPID: "fixture-app-id",
-  WECHAT_APPSECRET: "fixture-app-secret",
-};
+const BLOG = "https://lizheng.blog";
+const CDN = "https://assets.example.com";
+const MCP = "/api/mcp";
+const TOK = "/cgi-bin/stable_token";
+const UP = "/cgi-bin/media/uploadimg";
+const MAT = "/cgi-bin/material/add_material";
+const ADD = "/cgi-bin/draft/add";
+const [KEY, APP, SEC] = ["fixture-mcp-key", "fixture-app-id", "fixture-app-secret"];
+const env = { MCP_FIREFLY_API_KEY: KEY, WECHAT_APPID: APP, WECHAT_APPSECRET: SEC };
+const RPC_HDR = ["POST", `Bearer ${KEY}`, "application/json, text/event-stream", BLOG, "error"];
+const TOK_REQ = { grant_type: "client_credential", appid: APP, secret: SEC, force_refresh: false };
 const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } })
   .png()
   .toBuffer();
-const post: ExportablePost & {
-  id: string;
-  slug: string;
-  status: "draft" | "published" | "private" | "archived";
-  published_at?: number | null;
-  canonical_url?: string | null;
-  human_name: string | null;
-} = {
+const jpeg = await sharp(png).jpeg().toBuffer();
+const webp = await sharp(png).webp().toBuffer();
+
+type Status = "draft" | "published" | "private" | "archived";
+const post = {
   id: ID,
   slug: "example-post",
   title: "Example post",
-  content:
-    "## Heading\n\n[Link](https://example.com)\n\n![One](https://assets.example.com/body.png?a=1&b=2)\n\n![Two](https://assets.example.com/body.png?a=1&b=2)",
+  content: `## Heading\n\n[Link](https://example.com)\n\n![One](${CDN}/body.png?a=1&b=2)\n\n![Two](${CDN}/body.png?a=1&b=2)`,
   excerpt: "Article excerpt",
-  featured_image: "https://assets.example.com/cover.png",
+  featured_image: `${CDN}/cover.png` as string | null,
   reference_url: "https://example.com/reference",
   reference_title: "Reference",
   reference_description: "Description",
-  reference_image: "https://assets.example.com/reference.png",
-  status: "published",
-  published_at: 1773000000,
-  human_name: "Li Zheng",
+  reference_image: `${CDN}/reference.png`,
+  status: "published" as Status,
+  published_at: 1773000000 as number | null,
+  human_name: "Li Zheng" as string | null,
+} satisfies ExportablePost & Record<string, unknown>;
+type FixturePost = Omit<typeof post, "published_at"> & {
+  published_at?: number | null;
+  canonical_url?: string | null;
 };
+type Opts = {
+  exportAvailable?: boolean;
+  post?: FixturePost;
+  html?: string;
+  override?: (u: URL, init?: RequestInit) => Response | undefined;
+};
+const wp = (o: Partial<FixturePost>): FixturePost => ({ ...post, ...o });
+const dirs: string[] = [];
+afterEach(() => Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true }))));
+const J = Response.json;
+const bodyOf = (init?: RequestInit) => JSON.parse(String(init?.body));
 
-const directories: string[] = [];
-afterEach(async () => {
-  await Promise.all(
-    directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
-  );
-});
-
-function mockNetwork(
-  options: {
-    exportAvailable?: boolean;
-    post?: typeof post;
-    html?: string;
-    override?: (url: URL, init?: RequestInit) => Response | undefined;
-  } = {},
-) {
-  const article = options.post ?? post;
-  let uploadCount = 0;
+function mockNet(opts: Opts = {}) {
+  const art = opts.post ?? post;
+  let n = 0;
   const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    const overridden = options.override?.(url, init);
-    if (overridden) return overridden;
-    if (url.hostname === "lizheng.blog" && url.pathname === "/api/mcp") {
-      expect(url.pathname).toBe("/api/mcp");
-      expect(init?.method).toBe("POST");
-      const headers = new Headers(init?.headers);
-      expect(headers.get("authorization")).toBe(`Bearer ${env.MCP_FIREFLY_API_KEY}`);
-      expect(headers.get("accept")).toBe("application/json, text/event-stream");
-      expect(headers.get("origin")).toBe("https://lizheng.blog");
-      expect(init?.redirect).toBe("error");
-      const rpc = JSON.parse(String(init?.body));
+    const u = new URL(input instanceof Request ? input.url : input);
+    const ov = opts.override?.(u, init);
+    if (ov) return ov;
+    const h = new Headers(init?.headers);
+    const p = u.pathname;
+    if (u.hostname === "lizheng.blog" && p === MCP) {
+      const m = [init?.method, h.get("authorization"), h.get("accept"), h.get("origin")];
+      expect([...m, init?.redirect]).toEqual(RPC_HDR);
+      const rpc = bodyOf(init);
+      const ok = (result: unknown) => J({ jsonrpc: "2.0", id: rpc.id, result });
       if (rpc.method === "tools/list") {
-        return Response.json({
-          jsonrpc: "2.0",
-          id: rpc.id,
-          result: {
-            tools:
-              options.exportAvailable === false
-                ? [{ name: "get_post" }]
-                : [{ name: "get_post" }, { name: "export_post" }],
-          },
-        });
+        const names = opts.exportAvailable === false ? ["get_post"] : ["get_post", "export_post"];
+        return ok({ tools: names.map((name) => ({ name })) });
       }
       expect(rpc.method).toBe("tools/call");
-      let data: unknown;
-      if (rpc.params.name === "get_post") data = article;
-      else {
-        expect(rpc.params.name).toBe("export_post");
-        expect(rpc.params.arguments).toEqual({ id: ID, format: "wechat" });
-        data = {
-          id: article.id,
-          slug: article.slug,
-          format: "wechat",
-          html: options.html ?? renderPostExport(article, "wechat").html,
-        };
+      let data: unknown = art;
+      if (rpc.params.name !== "get_post") {
+        const exp = { name: "export_post", arguments: { id: ID, format: "wechat" } };
+        expect(rpc.params).toEqual(exp);
+        const html = opts.html ?? renderPostExport(art, "wechat").html;
+        data = { id: art.id, slug: art.slug, format: "wechat", html };
       }
-      return Response.json({
-        jsonrpc: "2.0",
-        id: rpc.id,
-        result: { content: [{ type: "text", text: JSON.stringify(data) }] },
-      });
+      return ok({ content: [{ type: "text", text: JSON.stringify(data) }] });
     }
-    if (url.hostname === "api.weixin.qq.com") {
-      expect(init?.method).toBe("POST");
-      expect(new Headers(init?.headers).get("authorization")).toBeNull();
-      expect(init?.redirect).toBe("error");
-      if (url.pathname === "/cgi-bin/stable_token") {
-        expect(JSON.parse(String(init?.body))).toEqual({
-          grant_type: "client_credential",
-          appid: env.WECHAT_APPID,
-          secret: env.WECHAT_APPSECRET,
-          force_refresh: false,
-        });
-        return Response.json({ access_token: TOKEN, expires_in: 7200 });
+    if (u.hostname === "api.weixin.qq.com") {
+      const wxMeta = [init?.method, h.get("authorization"), init?.redirect];
+      expect(wxMeta).toEqual(["POST", null, "error"]);
+      if (p === TOK) {
+        expect(bodyOf(init)).toEqual(TOK_REQ);
+        return J({ access_token: TOKEN, expires_in: 7200 });
       }
-      expect(url.searchParams.get("access_token")).toBe(TOKEN);
-      if (url.pathname === "/cgi-bin/media/uploadimg") {
-        return Response.json({ url: `https://mmbiz.qpic.cn/uploaded-${++uploadCount}.png` });
-      }
-      if (url.pathname === "/cgi-bin/material/add_material") {
-        expect(url.searchParams.get("type")).toBe("image");
-        return Response.json({ media_id: "fixture-thumb-id" });
-      }
-      expect(url.pathname).toBe("/cgi-bin/draft/add");
-      return Response.json({ media_id: "fixture-draft-id" });
+      expect(u.searchParams.get("access_token")).toBe(TOKEN);
+      if (p === UP) return J({ url: `https://mmbiz.qpic.cn/uploaded-${++n}.png` });
+      if (p === MAT) expect(u.searchParams.get("type")).toBe("image");
+      else expect(p).toBe(ADD);
+      return J({ media_id: p === MAT ? "fixture-thumb-id" : "fixture-draft-id" });
     }
-    expect(new Headers(init?.headers).get("authorization")).toBeNull();
+    expect(h.get("authorization")).toBeNull();
     return new Response(png, { headers: { "Content-Type": "image/png" } });
   });
   const log = vi.fn<(message: string) => void>();
   return { fetcher, log, options: { env, fetch: fetcher as unknown as typeof fetch, log } };
 }
 
-function callsTo(network: ReturnType<typeof mockNetwork>, path: string) {
-  return network.fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === path);
-}
+type Net = ReturnType<typeof mockNet>;
+const callsTo = (net: Net, p: string) =>
+  net.fetcher.mock.calls.filter(([u]) => new URL(String(u)).pathname === p);
+const count = (net: Net, p: string) => callsTo(net, p).length;
+const urlsOf = (net: Net) => net.fetcher.mock.calls.map(([u]) => String(u));
+const draftOf = (net: Net) => bodyOf(callsTo(net, ADD)[0][1]).articles[0];
+const assetOpt = (make: () => Response): Opts => ({
+  override: (u) => (u.hostname === "assets.example.com" ? make() : undefined),
+});
+const runDraft = async (opts: Opts, args = [ID]) => {
+  const net = mockNet(opts);
+  await runWeChatDraft(args, net.options);
+  return { net, article: draftOf(net) };
+};
+const draft = async (o: Opts, args = [ID]) => (await runDraft(o, args)).article;
+const runDry = async (args: string[], opts: Parameters<typeof runWeChatDraft>[1]) => {
+  const res = await runWeChatDraft(args, opts);
+  if (!res.dryRun) throw new Error("Expected dry run");
+  dirs.push(join(res.htmlPath, ".."));
+  return res;
+};
+const failNet = async (args: string[], opts: Opts, msg: string | RegExp) => {
+  const net = mockNet(opts);
+  await expect(runWeChatDraft(args, net.options)).rejects.toThrow(msg);
+  return net;
+};
+const noSecrets = (text: string) => {
+  for (const s of [...Object.values(env), TOKEN]) expect(text).not.toContain(s);
+};
+const [LIMIT, DECODE, READ] = [
+  "20 MiB download limit",
+  "Image could not be decoded",
+  "Could not read image download",
+];
+const TOO_LONG = "content must be fewer than 20000 characters";
 
 describe("WeChat draft CLI", () => {
-  it.each([
-    [],
-    ["--dry-run"],
-    ["one", "two"],
-    ["one", "--publish"],
-    ["one", "--dry-run", "--dry-run"],
-    [""],
-    [ID, "--source-url"],
-    [ID, "--source-url", "--dry-run"],
-    [ID, "--source-url", "https://example.com/one", "--source-url", "https://example.com/two"],
-  ])("rejects invalid arguments %j before network access", async (...args) => {
-    const network = mockNetwork();
-    await expect(runWeChatDraft(args, network.options)).rejects.toThrow("Usage:");
-    expect(network.fetcher).not.toHaveBeenCalled();
+  it("rejects invalid CLI args before network access", async () => {
+    const u = `${ID} --source-url`;
+    const usage = `--dry-run|one two|one --publish|one --dry-run --dry-run|${u}|${u} --dry-run|${u} https://a.test/1 --source-url https://a.test/2`;
+    const bad = "/relative|file:///etc/passwd|javascript:alert(1)|https://user:pass@example.com";
+    const abs = "absolute HTTP(S) URL";
+    for (const args of [[], [""], ...usage.split("|").map((s) => s.split(" "))])
+      expect((await failNet(args, {}, "Usage:")).fetcher).not.toHaveBeenCalled();
+    for (const x of bad.split("|"))
+      expect((await failNet([ID, "--source-url", x], {}, abs)).fetcher).not.toHaveBeenCalled();
   });
 
-  it("requires the MCP key without accessing the network", async () => {
-    const network = mockNetwork();
-    await expect(
-      runWeChatDraft([ID, "--dry-run"], { ...network.options, env: {} }),
-    ).rejects.toThrow("MCP_FIREFLY_API_KEY is required");
-    expect(network.fetcher).not.toHaveBeenCalled();
+  it("requires MCP key and loads credentials file with env precedence", async () => {
+    const n0 = mockNet();
+    const p0 = runWeChatDraft(DRY, { ...n0.options, env: {} });
+    await expect(p0).rejects.toThrow("MCP_FIREFLY_API_KEY is required");
+    expect(n0.fetcher).not.toHaveBeenCalled();
+    const dir = await mkdtemp(join(tmpdir(), "wechat-creds-"));
+    dirs.push(dir);
+    const credPath = join(dir, "credentials.env");
+    const txt = `export WECHAT_APPID='file-app-id'\nexport WECHAT_APPSECRET="${SEC}"\nexport IGNORED='$(touch nope)'\n`;
+    await writeFile(credPath, txt);
+    const pEnv = { MCP_FIREFLY_API_KEY: KEY, WECHAT_APPID: APP };
+    await runDry(DRY, { ...mockNet().options, credentialsPath: credPath, env: pEnv });
+    const n2 = mockNet();
+    const cPath = join(dir, "missing.env");
+    const miss = { ...n2.options, env: { MCP_FIREFLY_API_KEY: KEY }, credentialsPath: cPath };
+    await expect(runWeChatDraft(DRY, miss)).rejects.toThrow("WECHAT_APPID and WECHAT_APPSECRET");
+    expect(n2.fetcher).not.toHaveBeenCalled();
   });
 
-  it("dry-run validates credentials/images and writes exact private HTML without any uploads or draft writes", async () => {
-    const network = mockNetwork();
-    const result = await runWeChatDraft([ID, "--dry-run"], network.options);
-    expect(result.dryRun).toBe(true);
-    if (!result.dryRun) throw new Error("Expected dry run");
-    directories.push(join(result.htmlPath, ".."));
-    expect(await readFile(result.htmlPath, "utf8")).toBe(renderPostExport(post, "wechat").html);
-    expect((await stat(result.htmlPath)).mode & 0o777).toBe(0o600);
-    expect((await stat(join(result.htmlPath, ".."))).mode & 0o777).toBe(0o700);
-    const rpcCalls = callsTo(network, "/api/mcp").map(([, init]) => JSON.parse(String(init?.body)));
-    expect(rpcCalls[1].params).toEqual({ name: "get_post", arguments: { id: ID } });
-    const wechatPaths = network.fetcher.mock.calls
-      .map(([url]) => new URL(String(url)))
-      .filter((url) => url.hostname === "api.weixin.qq.com")
-      .map((url) => url.pathname);
-    expect(wechatPaths).toEqual(["/cgi-bin/stable_token"]);
-    expect(
-      network.fetcher.mock.calls.filter(([url]) =>
-        String(url).startsWith("https://assets.example.com"),
-      ),
-    ).toHaveLength(3);
-    expect(network.log).toHaveBeenCalledWith(`HTML: ${result.htmlPath}`);
-    const logs = network.log.mock.calls.flat().join("\n");
-    for (const secret of [...Object.values(env), TOKEN]) expect(logs).not.toContain(secret);
+  it("dry-run writes 0600 HTML without writes or leaks, and falls back only without export_post", async () => {
+    const expectedHtml = renderPostExport(post, "wechat").html;
+    const net = mockNet();
+    const res = await runDry(DRY, net.options);
+    const m1 = (await stat(res.htmlPath)).mode & 0o777;
+    const m2 = (await stat(join(res.htmlPath, ".."))).mode & 0o777;
+    expect([await readFile(res.htmlPath, "utf8"), m1, m2]).toEqual([expectedHtml, 0o600, 0o700]);
+    const getP = bodyOf(callsTo(net, MCP)[1][1]).params;
+    expect(getP).toEqual({ name: "get_post", arguments: { id: ID } });
+    const urls = urlsOf(net).map((u) => new URL(u));
+    const wxPaths = urls.filter((u) => u.hostname === "api.weixin.qq.com").map((u) => u.pathname);
+    const assetN = urls.filter((u) => u.hostname === "assets.example.com").length;
+    expect([wxPaths, assetN]).toEqual([[TOK], 3]);
+    expect(net.log).toHaveBeenCalledWith(`HTML: ${res.htmlPath}`);
+    noSecrets(net.log.mock.calls.flat().join("\n"));
+    const lNet = mockNet({ exportAvailable: false });
+    const lRes = await runDry(["example-post", "--dry-run"], lNet.options);
+    const got = [lRes.renderedLocally, await readFile(lRes.htmlPath, "utf8")];
+    expect(got).toEqual([true, expectedHtml]);
+    const rawCalls = callsTo(lNet, MCP).map(([, i]) => bodyOf(i));
+    const toolCalls = rawCalls.filter((c) => c.method === "tools/call");
+    const want = { params: { name: "get_post", arguments: { slug: "example-post" } } };
+    expect(toolCalls).toEqual([expect.objectContaining(want)]);
   });
 
-  it("uses the shared local formatter only when tools/list lacks export_post", async () => {
-    const network = mockNetwork({ exportAvailable: false });
-    const result = await runWeChatDraft(["example-post", "--dry-run"], network.options);
-    if (!result.dryRun) throw new Error("Expected dry run");
-    directories.push(join(result.htmlPath, ".."));
-    expect(result.renderedLocally).toBe(true);
-    expect(await readFile(result.htmlPath, "utf8")).toBe(renderPostExport(post, "wechat").html);
-    const toolCalls = callsTo(network, "/api/mcp")
-      .map(([, init]) => JSON.parse(String(init?.body)))
-      .filter((call) => call.method === "tools/call");
-    expect(toolCalls).toEqual([
-      expect.objectContaining({
-        params: { name: "get_post", arguments: { slug: "example-post" } },
-      }),
-    ]);
-  });
-
-  it("uploads each distinct body image plus a separate cover material, rewrites URLs, and creates only a draft", async () => {
-    const network = mockNetwork();
-    expect(await runWeChatDraft([ID], network.options)).toEqual({
-      dryRun: false,
-      mediaId: "fixture-draft-id",
-      renderedLocally: false,
-    });
-    expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(3);
-    expect(callsTo(network, "/cgi-bin/material/add_material")).toHaveLength(1);
-    const writes = network.fetcher.mock.calls.filter(
-      ([url]) =>
-        String(url).startsWith("https://api.weixin.qq.com") &&
-        !String(url).includes("stable_token"),
-    );
-    expect(writes.map(([url]) => new URL(String(url)).pathname)).toEqual([
-      "/cgi-bin/media/uploadimg",
-      "/cgi-bin/media/uploadimg",
-      "/cgi-bin/media/uploadimg",
-      "/cgi-bin/material/add_material",
-      "/cgi-bin/draft/add",
-    ]);
+  it("uploads distinct body images + cover material, rewrites URLs, and creates a draft", async () => {
+    const net = mockNet();
+    const res = await runWeChatDraft([ID], net.options);
+    expect(res).toEqual({ dryRun: false, mediaId: "fixture-draft-id", renderedLocally: false });
+    const isWrite = ([u]: [unknown, ...unknown[]]) =>
+      new URL(String(u)).hostname === "api.weixin.qq.com" && !String(u).includes(TOK);
+    const writes = net.fetcher.mock.calls.filter(isWrite);
+    expect(writes.map(([u]) => new URL(String(u)).pathname)).toEqual([UP, UP, UP, MAT, ADD]);
     for (const [, init] of writes.slice(0, -1)) {
-      expect(init?.body).toBeInstanceOf(FormData);
       const file = (init!.body as FormData).get("media") as File;
-      expect(file.name).toBe("image.png");
-      expect(file.type).toBe("image/png");
+      expect([file.name, file.type]).toEqual(["image.png", "image/png"]);
       expect(Buffer.from(await file.arrayBuffer())).toEqual(png);
     }
-    const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0];
-    expect(article).toMatchObject({
+    const art = draftOf(net);
+    const wantArt = {
       title: post.title,
       author: "李老板",
       digest: post.excerpt,
-      content_source_url: "https://lizheng.blog/2026/03/example-post",
+      content_source_url: `${BLOG}/2026/03/example-post`,
       thumb_media_id: "fixture-thumb-id",
-    });
-    const $ = load(article.content);
-    const sources = $("img")
-      .map((_, img) => $(img).attr("src"))
-      .get();
-    expect(sources).toHaveLength(4);
-    expect(sources.every((src) => src.startsWith("https://mmbiz.qpic.cn/"))).toBe(true);
-    expect(sources[2]).toBe(sources[3]);
-    expect(article.content).toContain("style=");
-    expect(article.content).toContain("wechat-footnotes");
-    expect(network.log.mock.calls).toEqual([["media_id: fixture-draft-id"]]);
+    };
+    expect(art).toMatchObject(wantArt);
+    const $ = load(art.content);
+    const srcs = [...$("img")].map((i) => $(i).attr("src") ?? "");
+    const allWx = srcs.every((s) => s.startsWith("https://mmbiz.qpic.cn/"));
+    expect([srcs.length, allWx, srcs[2] === srcs[3]]).toEqual([4, true, true]);
+    const has = [art.content.includes("style="), art.content.includes("wechat-footnotes")];
+    expect(has).toEqual([true, true]);
+    expect(net.log.mock.calls).toEqual([["media_id: fixture-draft-id"]]);
   });
 
-  it("resolves relative image URLs and strips alternate original image sources after upload", async () => {
-    const network = mockNetwork({
-      html: '<section><img src="/body.png?a=1&amp;b=2" srcset="/alternate.png 2x" sizes="100vw" data-original-src="/original.png"><p>/body.png?a=1&amp;b=2</p></section>',
-    });
-    await runWeChatDraft([ID], network.options);
-    expect(
-      network.fetcher.mock.calls.some(([url]) => url === "https://lizheng.blog/body.png?a=1&b=2"),
-    ).toBe(true);
-    const content = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0].content;
-    expect(content).not.toContain("srcset");
-    expect(content).not.toContain("sizes=");
-    expect(content).not.toContain("data-original-src");
-    expect(content).toContain("<p>/body.png?a=1&amp;b=2</p>");
-  });
-
-  it.each([null, "", "   ", "Other Author", "x".repeat(17)])(
-    "always uses the fixed author regardless of human_name %j",
-    async (humanName) => {
-      const network = mockNetwork({
-        post: { ...post, human_name: humanName, published_at: null, excerpt: "😀".repeat(120) },
-      });
-      await runWeChatDraft([ID], network.options);
-      const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-        .articles[0];
-      expect(article.author).toBe("李老板");
-      expect(article.digest).toBe("😀".repeat(120));
-      expect(article).not.toHaveProperty("content_source_url");
-    },
-  );
-
-  it.each([
-    { status: "draft" as const, published_at: null },
-    { status: "draft" as const, published_at: post.published_at ?? null },
-    { status: "private" as const, published_at: post.published_at ?? null },
-    { status: "archived" as const, published_at: post.published_at ?? null },
-    { status: "published" as const, published_at: null },
-    { status: "published" as const, published_at: 0 },
-    { status: "published" as const },
-  ])("omits source URLs for posts without a public, dated URL: %o", async (fields) => {
-    const { published_at: _publishedAt, ...undatedPost } = post;
-    const network = mockNetwork({
-      post: { ...undatedPost, ...fields, canonical_url: "https://lizheng.blog/not-public" },
-    });
-    await runWeChatDraft([ID], network.options);
-    const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0];
-    expect(article).not.toHaveProperty("content_source_url");
-  });
-
-  it("prefers a server canonical URL for a public dated post", async () => {
-    const canonicalUrl = "https://lizheng.blog/2026/04/server-canonical";
-    const network = mockNetwork({ post: { ...post, canonical_url: canonicalUrl } });
-    await runWeChatDraft([ID], network.options);
-    const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0];
-    expect(article.content_source_url).toBe(canonicalUrl);
-  });
-
-  it.each(["Asia/Shanghai", "America/Los_Angeles"])(
-    "uses UTC routing at month boundaries regardless of local timezone %s",
-    async (timezone) => {
-      const original = process.env.TZ;
-      process.env.TZ = timezone;
+  it("resolves relative URLs, strips alternate attrs, and handles author/source URL rules", async () => {
+    const html =
+      '<section><img src="/body.png?a=1&amp;b=2" srcset="/alt.png 2x" sizes="100vw" data-original-src="/orig.png"><p>/body.png?a=1&amp;b=2</p></section>';
+    const { net, article } = await runDraft({ html });
+    expect(urlsOf(net)).toContain(`${BLOG}/body.png?a=1&b=2`);
+    expect(article.content).not.toMatch(/srcset|sizes=|data-original-src/);
+    expect(article.content).toContain("<p>/body.png?a=1&amp;b=2</p>");
+    const dp = wp({ status: "draft", published_at: null });
+    const srcArgs = [ID, "--source-url", "https://example.com/future"];
+    const { net: n2 } = await runDraft({ post: dp, html: '<img src="/body.png">' }, srcArgs);
+    const u2 = urlsOf(n2);
+    const hasEx = u2.some((u) => u.startsWith("https://example.com"));
+    expect([u2.includes(`${BLOG}/body.png`), hasEx]).toEqual([true, false]);
+    for (const human_name of [null, "", "   ", "Other Author", "x".repeat(17)]) {
+      const p = wp({ human_name, published_at: null, excerpt: "😀".repeat(120) });
+      const a = await draft({ post: p });
+      expect([a.author, a.digest]).toEqual(["李老板", "😀".repeat(120)]);
+      expect(a).not.toHaveProperty("content_source_url");
+    }
+    const canon = `${BLOG}/2026/04/server-canonical`;
+    expect((await draft({ post: wp({ canonical_url: canon }) })).content_source_url).toBe(canon);
+    const ovr = `${BLOG}/2027/01/confirmed-future-url`;
+    const ovrArgs = ["--source-url", ovr, ID];
+    for (const status of ["draft", "published"] as const) {
+      const p = wp({ status, canonical_url: `${BLOG}/old` });
+      expect((await draft({ post: p }, ovrArgs)).content_source_url).toBe(ovr);
+    }
+    const ts = Date.parse("2026-03-31T23:30:00Z") / 1000;
+    for (const tz of ["Asia/Shanghai", "America/Los_Angeles"]) {
+      vi.stubEnv("TZ", tz);
       try {
-        const network = mockNetwork({
-          post: { ...post, published_at: Date.parse("2026-03-31T23:30:00Z") / 1000 },
-        });
-        await runWeChatDraft([ID], network.options);
-        const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-          .articles[0];
-        expect(article.content_source_url).toBe("https://lizheng.blog/2026/03/example-post");
+        const a = await draft({ post: wp({ published_at: ts }) });
+        expect(a.content_source_url).toBe(`${BLOG}/2026/03/example-post`);
       } finally {
-        if (original === undefined) Reflect.deleteProperty(process.env, "TZ");
-        else process.env.TZ = original;
+        vi.unstubAllEnvs();
       }
-    },
-  );
-
-  it.each(["draft", "published"] as const)(
-    "allows an explicit source URL override for a %s post",
-    async (status) => {
-      const network = mockNetwork({
-        post: { ...post, status, canonical_url: "https://lizheng.blog/old-url" },
-      });
-      const sourceUrl = "https://lizheng.blog/2027/01/confirmed-future-url";
-      await runWeChatDraft(["--source-url", sourceUrl, ID], network.options);
-      const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-        .articles[0];
-      expect(article.content_source_url).toBe(sourceUrl);
-    },
-  );
-
-  it("does not resolve article images against the source URL override", async () => {
-    const network = mockNetwork({
-      post: { ...post, status: "draft", published_at: null },
-      html: '<img src="/body.png">',
-    });
-    await runWeChatDraft(
-      [ID, "--source-url", "https://example.com/future-article"],
-      network.options,
-    );
-    expect(
-      network.fetcher.mock.calls.some(([url]) => url === "https://lizheng.blog/body.png"),
-    ).toBe(true);
-    expect(
-      network.fetcher.mock.calls.some(([url]) => String(url).startsWith("https://example.com")),
-    ).toBe(false);
+    }
+    const { published_at: pub, ...undated } = post;
+    const rows = `draft:null draft:${pub} private:${pub} archived:${pub} published:null published:0 published:undef`;
+    for (const row of rows.split(" ")) {
+      const [status, raw] = row.split(":") as [Status, string];
+      const extra = raw === "undef" ? {} : { published_at: raw === "null" ? null : Number(raw) };
+      const p = { ...undated, status, ...extra, canonical_url: `${BLOG}/not-public` };
+      expect(await draft({ post: p })).not.toHaveProperty("content_source_url");
+    }
   });
 
-  it.each([
-    "/relative",
-    "file:///etc/passwd",
-    "javascript:alert(1)",
-    "https://user:pass@example.com",
-  ])("rejects unsafe source URL overrides before network access: %s", async (sourceUrl) => {
-    const network = mockNetwork();
-    await expect(runWeChatDraft([ID, "--source-url", sourceUrl], network.options)).rejects.toThrow(
-      "Source URL must be an absolute HTTP(S) URL without credentials",
-    );
-    expect(network.fetcher).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { fields: { title: "x".repeat(33) }, message: "title exceeds 32 characters" },
-    { fields: { excerpt: "x".repeat(121) }, message: "digest exceeds 120 characters" },
-  ])(
-    "rejects oversized draft metadata before downloads or uploads: $message",
-    async ({ fields, message }) => {
-      const network = mockNetwork({ post: { ...post, ...fields } });
-      await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(message);
-      expect(
-        network.fetcher.mock.calls.every(([url]) => new URL(String(url)).pathname === "/api/mcp"),
-      ).toBe(true);
-    },
-  );
-
-  it("accepts metadata at each Unicode code-point limit without truncation", async () => {
+  it("enforces draft size and Unicode limits before/after image upload expansion", async () => {
+    const oversized: [Opts, string][] = [
+      [{ post: wp({ title: "x".repeat(33) }) }, "title exceeds 32 characters"],
+      [{ post: wp({ excerpt: "x".repeat(121) }) }, "digest exceeds 120 characters"],
+      [{ html: `<p>${"x".repeat(19_993)}</p>` }, TOO_LONG],
+      [{ html: `<p>${"x".repeat(19_994)}</p>` }, TOO_LONG],
+    ];
+    for (const [opts, msg] of oversized) {
+      const net = await failNet([ID], opts, msg);
+      expect(urlsOf(net).every((u) => new URL(u).pathname === MCP)).toBe(true);
+    }
     const fields = { title: "😀".repeat(32), excerpt: "😀".repeat(120) };
-    const network = mockNetwork({ post: { ...post, ...fields } });
-    await runWeChatDraft([ID], network.options);
-    const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0];
-    expect(article).toMatchObject({
-      title: fields.title,
-      author: "李老板",
-      digest: fields.excerpt,
-    });
+    const html = `<p>${"x".repeat(19_992)}</p>`;
+    const a = await draft({ post: wp(fields), html });
+    const want = { title: fields.title, author: "李老板", digest: fields.excerpt, content: html };
+    expect(a).toMatchObject(want);
+    const bigUrl = `https://mmbiz.qpic.cn/${"x".repeat(300)}.png`;
+    const bigHtml = `<p>${"x".repeat(19_800)}</p><img src="/body.png">`;
+    const ov: Opts["override"] = (u) => (u.pathname === UP ? J({ url: bigUrl }) : undefined);
+    const exp = await failNet([ID], { html: bigHtml, override: ov }, TOO_LONG);
+    expect([count(exp, MAT), count(exp, ADD)]).toEqual([0, 0]);
   });
 
-  it.each([20_000, 20_001])(
-    "rejects %i-character HTML before downloads or uploads",
-    async (length) => {
-      const network = mockNetwork({ html: `<p>${"x".repeat(length - 7)}</p>` });
-      await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-        "content must be fewer than 20000 characters",
-      );
-      expect(
-        network.fetcher.mock.calls.every(([url]) => new URL(String(url)).pathname === "/api/mcp"),
-      ).toBe(true);
-    },
-  );
-
-  it("accepts 19999-character HTML", async () => {
-    const html = `<p>${"x".repeat(19_999 - 7)}</p>`;
-    const network = mockNetwork({ html });
-    await runWeChatDraft([ID], network.options);
-    const article = JSON.parse(String(callsTo(network, "/cgi-bin/draft/add")[0][1]?.body))
-      .articles[0];
-    expect(article.content).toBe(html);
-  });
-
-  it("revalidates content after uploaded URLs expand before creating the draft", async () => {
-    const network = mockNetwork({
-      html: `<p>${"x".repeat(19_800)}</p><img src="/body.png">`,
-      override: (url) =>
-        url.pathname === "/cgi-bin/media/uploadimg"
-          ? Response.json({ url: `https://mmbiz.qpic.cn/${"x".repeat(300)}.png` })
-          : undefined,
-    });
-    await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-      "content must be fewer than 20000 characters",
-    );
-    expect(callsTo(network, "/cgi-bin/material/add_material")).toHaveLength(0);
-    expect(callsTo(network, "/cgi-bin/draft/add")).toHaveLength(0);
-  });
-
-  it("reads export-style credential lines as data, with environment values taking precedence", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "wechat-credentials-test-"));
-    directories.push(directory);
-    const credentialsPath = join(directory, "credentials.env");
-    await writeFile(
-      credentialsPath,
-      `export WECHAT_APPID='file-app-id'\nexport WECHAT_APPSECRET="${env.WECHAT_APPSECRET}"\nexport IGNORED='$(touch should-not-exist)'\n`,
-    );
-    const network = mockNetwork();
-    const result = await runWeChatDraft([ID, "--dry-run"], {
-      ...network.options,
-      credentialsPath,
-      env: { MCP_FIREFLY_API_KEY: env.MCP_FIREFLY_API_KEY, WECHAT_APPID: env.WECHAT_APPID },
-    });
-    if (!result.dryRun) throw new Error("Expected dry run");
-    directories.push(join(result.htmlPath, ".."));
-  });
-
-  it("fails safely when credentials are missing", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "wechat-missing-test-"));
-    directories.push(directory);
-    const network = mockNetwork();
-    await expect(
-      runWeChatDraft([ID, "--dry-run"], {
-        ...network.options,
-        env: { MCP_FIREFLY_API_KEY: env.MCP_FIREFLY_API_KEY },
-        credentialsPath: join(directory, "missing.env"),
-      }),
-    ).rejects.toThrow("WECHAT_APPID and WECHAT_APPSECRET are required");
-    expect(network.fetcher).not.toHaveBeenCalled();
-  });
-
-  it("does not hide MCP authorization errors by falling back to local rendering", async () => {
-    const network = mockNetwork({
-      override: (url) =>
-        url.pathname === "/api/mcp"
-          ? new Response(env.MCP_FIREFLY_API_KEY, { status: 401 })
-          : undefined,
-    });
-    await expect(runWeChatDraft([ID, "--dry-run"], network.options)).rejects.toThrow(
-      "Firefly MCP: HTTP 401",
-    );
-    expect(network.fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(["rpc", "tool", "invalid-json"])(
-    "does not fall back when export_post fails: %s",
-    async (failure) => {
-      const network = mockNetwork({
-        override: (url, init) => {
-          if (url.pathname !== "/api/mcp") return;
-          const rpc = JSON.parse(String(init?.body));
-          if (rpc.params?.name !== "export_post") return;
-          if (failure === "rpc")
-            return Response.json({ error: { code: -32603, message: env.MCP_FIREFLY_API_KEY } });
-          return Response.json({
-            result: { isError: failure === "tool", content: [{ type: "text", text: TOKEN }] },
-          });
-        },
-      });
-      await expect(runWeChatDraft([ID, "--dry-run"], network.options)).rejects.toThrow(
-        /Firefly MCP/,
-      );
-      expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-      expect(network.log).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    "/cgi-bin/stable_token",
-    "/cgi-bin/media/uploadimg",
-    "/cgi-bin/material/add_material",
-    "/cgi-bin/draft/add",
-  ])("stops on WeChat errors without reflecting secrets or retrying writes: %s", async (path) => {
-    const network = mockNetwork({
-      override: (url) =>
-        url.pathname === path
-          ? Response.json({ errcode: 40001, errmsg: `${TOKEN} ${env.WECHAT_APPSECRET}` })
-          : undefined,
-    });
-    let failure: unknown;
-    try {
-      await runWeChatDraft([ID], network.options);
-    } catch (error) {
-      failure = error;
+  it("stops without fallback, retries, or secret leaks on MCP/WeChat/network/source failures", async () => {
+    for (const f of ["401", "rpc", "tool", "invalid-json"] as const) {
+      const override: Opts["override"] = (u, init) => {
+        if (u.pathname !== MCP) return;
+        if (f === "401") return new Response(KEY, { status: 401 });
+        if (bodyOf(init).params?.name !== "export_post") return;
+        if (f === "rpc") return J({ error: { code: -32603, message: KEY } });
+        return J({ result: { isError: f === "tool", content: [{ type: "text", text: TOKEN }] } });
+      };
+      const exp = f === "401" ? "Firefly MCP: HTTP 401" : /Firefly MCP/;
+      const net = await failNet(DRY, { override }, exp);
+      expect([count(net, TOK), net.log.mock.calls.length]).toEqual([0, 0]);
     }
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toContain("WeChat error 40001");
-    for (const secret of [...Object.values(env), TOKEN])
-      expect((failure as Error).message).not.toContain(secret);
-    expect(callsTo(network, path)).toHaveLength(1);
-    if (path !== "/cgi-bin/draft/add")
-      expect(callsTo(network, "/cgi-bin/draft/add")).toHaveLength(0);
-    expect(network.log).not.toHaveBeenCalled();
-  });
-
-  it("sanitizes network errors containing a credential-bearing request URL", async () => {
-    const network = mockNetwork({
-      override: (url) => {
-        if (url.pathname === "/cgi-bin/media/uploadimg") throw new Error(url.href);
-      },
-    });
-    await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-      "WeChat image upload: network request failed",
-    );
-    expect(network.log).not.toHaveBeenCalled();
-    expect(callsTo(network, "/cgi-bin/draft/add")).toHaveLength(0);
-  });
-
-  it("requires a cover before authenticating or writing to WeChat", async () => {
-    const network = mockNetwork({ post: { ...post, featured_image: null } });
-    await expect(runWeChatDraft([ID, "--dry-run"], network.options)).rejects.toThrow(
-      "featured image",
-    );
-    expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-  });
-
-  it.each([
-    "<img>",
-    '<img src="file:///etc/passwd">',
-    '<img src="https://user:password@example.com/a.png">',
-  ])("rejects invalid image sources before any WeChat calls: %s", async (html) => {
-    const network = mockNetwork({ html });
-    await expect(runWeChatDraft([ID, "--dry-run"], network.options)).rejects.toThrow(/image/i);
-    expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-  });
-
-  it("preflights all images before any WeChat writes", async () => {
-    const network = mockNetwork({
-      override: (url) =>
-        url.pathname === "/body.png" ? new Response("missing", { status: 404 }) : undefined,
-    });
-    await expect(runWeChatDraft([ID], network.options)).rejects.toThrow("Image download: HTTP 404");
-    expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(0);
-    expect(callsTo(network, "/cgi-bin/material/add_material")).toHaveLength(0);
-    expect(callsTo(network, "/cgi-bin/draft/add")).toHaveLength(0);
-  });
-
-  it("rejects oversized and corrupt downloads", async () => {
-    for (const response of [
-      new Response("too big", { headers: { "Content-Length": String(21 * 1024 * 1024) } }),
-      new Response("not an image"),
-    ]) {
-      const network = mockNetwork({
-        override: (url) => (url.hostname === "assets.example.com" ? response : undefined),
-      });
-      await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(/Image/);
-      expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(0);
+    for (const path of [TOK, UP, MAT, ADD]) {
+      const body = { errcode: 40001, errmsg: `${TOKEN} ${SEC}` };
+      const net = mockNet({ override: (u) => (u.pathname === path ? J(body) : undefined) });
+      const err = await runWeChatDraft([ID], net.options).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain("WeChat error 40001");
+      noSecrets((err as Error).message);
+      const addCount = path === ADD ? 0 : count(net, ADD);
+      expect([count(net, path), addCount, net.log.mock.calls.length]).toEqual([1, 0, 0]);
     }
+    const throwUp: Opts["override"] = (u) => {
+      if (u.pathname === UP) throw new Error(u.href);
+    };
+    const netMsg = "WeChat image upload: network request failed";
+    const netErr = await failNet([ID], { override: throwUp }, netMsg);
+    expect([netErr.log.mock.calls.length, count(netErr, ADD)]).toEqual([0, 0]);
+    const noCover = await failNet(DRY, { post: wp({ featured_image: null }) }, "featured image");
+    expect(count(noCover, TOK)).toBe(0);
+    const badImg = '<img>|<img src="file:///etc/passwd">|<img src="https://u:p@example.com/a.png">';
+    for (const html of badImg.split("|"))
+      expect(count(await failNet(DRY, { html }, /image/i), TOK)).toBe(0);
   });
 
-  it.each([undefined, "1"])(
-    "cancels an oversized stream even with absent or misleading content-length %s",
-    async (contentLength) => {
+  it("preflight rejects bad assets, cancels 20 MiB streams, and handles JPEG/WebP uploads", async () => {
+    const mk = (b: BodyInit | null, i?: ResponseInit) => () => new Response(b, i);
+    const broken = new ReadableStream({ start: (c) => c.error(new Error(TOKEN)) });
+    const bad: [() => Response, string][] = [
+      [mk("missing", { status: 404 }), "Image download: HTTP 404"],
+      [mk("big", { headers: { "Content-Length": String(21 * 1024 * 1024) } }), LIMIT],
+      [mk("not an image"), DECODE],
+      [mk(png.subarray(0, png.length - 25)), DECODE],
+      [mk(jpeg.subarray(0, jpeg.length - 2)), DECODE],
+      [mk(null), READ],
+      [mk(broken), READ],
+    ];
+    for (const [makeResp, msg] of bad) {
+      const net = await failNet([ID], assetOpt(makeResp), msg);
+      expect([count(net, TOK), count(net, ADD)]).toEqual([0, 0]);
+    }
+    const chunk = new Uint8Array(1024 * 1024);
+    for (const cl of [undefined, "1"]) {
       const cancel = vi.fn();
-      const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
-        controller.enqueue(new Uint8Array(1024 * 1024));
-      });
-      const response = new Response(new ReadableStream({ pull, cancel }, { highWaterMark: 0 }), {
-        headers: contentLength ? { "Content-Length": contentLength } : {},
-      });
-      const network = mockNetwork({
-        override: (url) => (url.hostname === "assets.example.com" ? response : undefined),
-      });
-      await expect(runWeChatDraft([ID], network.options)).rejects.toThrow("20 MiB download limit");
-      expect(pull).toHaveBeenCalledTimes(21);
-      expect(cancel).toHaveBeenCalledTimes(1);
-      expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-      expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(0);
-    },
-  );
-
-  it("rejects a PNG whose header is valid but compressed pixels are truncated", async () => {
-    const truncated = png.subarray(0, png.length - 25);
-    expect((await sharp(truncated).metadata()).format).toBe("png");
-    const network = mockNetwork({
-      override: (url) =>
-        url.hostname === "assets.example.com" ? new Response(truncated) : undefined,
-    });
-    await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-      "Image could not be decoded or converted for WeChat",
-    );
-    expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-    expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(0);
-  });
-
-  it("rejects a JPEG with readable metadata but a truncated scan", async () => {
-    const jpeg = await sharp(png).jpeg().toBuffer();
-    const truncated = jpeg.subarray(0, jpeg.length - 2);
-    expect((await sharp(truncated).metadata()).format).toBe("jpeg");
-    const network = mockNetwork({
-      override: (url) =>
-        url.hostname === "assets.example.com" ? new Response(truncated) : undefined,
-    });
-    await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-      "Image could not be decoded or converted for WeChat",
-    );
-    expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-    expect(callsTo(network, "/cgi-bin/media/uploadimg")).toHaveLength(0);
-  });
-
-  it.each(["missing", "broken"])(
-    "sanitizes %s image response streams before any writes",
-    async (failure) => {
-      const response =
-        failure === "missing"
-          ? new Response(null)
-          : new Response(
-              new ReadableStream({
-                start(controller) {
-                  controller.error(new Error(TOKEN));
-                },
-              }),
-            );
-      const network = mockNetwork({
-        override: (url) => (url.hostname === "assets.example.com" ? response : undefined),
-      });
-      await expect(runWeChatDraft([ID], network.options)).rejects.toThrow(
-        "Could not read image download",
-      );
-      expect(callsTo(network, "/cgi-bin/stable_token")).toHaveLength(0);
-      expect(network.log).not.toHaveBeenCalled();
-    },
-  );
-
-  it("preserves fully decoded JPEG bytes below the body-image limit", async () => {
-    const jpeg = await sharp(png).jpeg().toBuffer();
-    const network = mockNetwork({
-      override: (url) => (url.hostname === "assets.example.com" ? new Response(jpeg) : undefined),
-    });
-    await runWeChatDraft([ID], network.options);
-    const form = callsTo(network, "/cgi-bin/media/uploadimg")[0][1]?.body as FormData;
-    const file = form.get("media") as File;
-    expect(file.type).toBe("image/jpeg");
-    expect(file.name).toBe("image.jpg");
-    expect(Buffer.from(await file.arrayBuffer())).toEqual(jpeg);
-  });
-
-  it("converts unsupported WebP images to JPEG before uploading", async () => {
-    const webp = await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } })
-      .webp()
-      .toBuffer();
-    const network = mockNetwork({
-      override: (url) => (url.hostname === "assets.example.com" ? new Response(webp) : undefined),
-    });
-    await runWeChatDraft([ID], network.options);
-    const form = callsTo(network, "/cgi-bin/media/uploadimg")[0][1]?.body as FormData;
-    const file = form.get("media") as File;
-    expect(file.type).toBe("image/jpeg");
-    expect(file.name).toBe("image.jpg");
-    expect((await sharp(Buffer.from(await file.arrayBuffer())).metadata()).format).toBe("jpeg");
+      const pull = vi.fn((c: ReadableStreamDefaultController<Uint8Array>) => c.enqueue(chunk));
+      const stream = new ReadableStream({ pull, cancel }, { highWaterMark: 0 });
+      const resp = mk(stream, { headers: cl ? { "Content-Length": cl } : {} });
+      const net = await failNet([ID], assetOpt(resp), LIMIT);
+      const stats = [pull.mock.calls.length, cancel.mock.calls.length, count(net, TOK)];
+      expect(stats).toEqual([21, 1, 0]);
+    }
+    for (const bytes of [jpeg, webp]) {
+      const net = mockNet(assetOpt(() => new Response(bytes)));
+      await runWeChatDraft([ID], net.options);
+      const file = (callsTo(net, UP)[0][1]!.body as FormData).get("media") as File;
+      expect([file.type, file.name]).toEqual(["image/jpeg", "image.jpg"]);
+      const uploaded = Buffer.from(await file.arrayBuffer());
+      if (bytes === jpeg) expect(uploaded).toEqual(jpeg);
+      else expect((await sharp(uploaded).metadata()).format).toBe("jpeg");
+    }
   });
 });

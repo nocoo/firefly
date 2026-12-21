@@ -1,131 +1,56 @@
-/**
- * Database adapter abstraction for the migration system.
- *
- * Two implementations:
- * - CfRestAdapter     — remote Cloudflare D1 via REST API (prod)
- * - WorkerHttpAdapter — local cf dev worker via HTTP (local E2E)
- */
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 
-// ---------------------------------------------------------------------------
-// SQL statement splitter (quote/comment-aware)
-// ---------------------------------------------------------------------------
-
-/**
- * Split a SQL string into individual statements on semicolons, correctly
- * handling single-quoted strings, double-quoted identifiers, `--` line
- * comments, and `/* ... * /` block comments. Statements are trimmed and
- * empty entries are removed.
- */
 export function splitSqlStatements(sql: string): string[] {
-  const statements: string[] = [];
-  let current = "";
-  let i = 0;
-
-  while (i < sql.length) {
+  const stmts: string[] = [];
+  let cur = "";
+  for (let i = 0; i < sql.length;) {
     const ch = sql[i];
-
-    // -- line comment: skip to end of line
     if (ch === "-" && sql[i + 1] === "-") {
       const eol = sql.indexOf("\n", i);
-      if (eol === -1) break; // rest is comment
+      if (eol === -1) break;
       i = eol + 1;
-      current += "\n";
-      continue;
-    }
-
-    // /* block comment */: skip to closing */
-    if (ch === "/" && sql[i + 1] === "*") {
+      cur += "\n";
+    } else if (ch === "/" && sql[i + 1] === "*") {
       const end = sql.indexOf("*/", i + 2);
-      if (end === -1) break; // unclosed comment, skip rest
+      if (end === -1) break;
       i = end + 2;
-      current += " ";
-      continue;
-    }
-
-    // Single-quoted string literal
-    if (ch === "'") {
-      current += ch;
+      cur += " ";
+    } else if (ch === "'" || ch === '"') {
+      cur += ch;
       i++;
       while (i < sql.length) {
-        if (sql[i] === "'" && sql[i + 1] === "'") {
-          // escaped quote ('')
-          current += "''";
+        if (sql[i] === ch && sql[i + 1] === ch) {
+          cur += ch + ch;
           i += 2;
-        } else if (sql[i] === "'") {
-          current += "'";
-          i++;
-          break;
         } else {
-          current += sql[i];
-          i++;
+          const done = sql[i] === ch;
+          cur += sql[i++];
+          if (done) break;
         }
       }
-      continue;
-    }
-
-    // Double-quoted identifier
-    if (ch === '"') {
-      current += ch;
+    } else if (ch === ";") {
+      if (cur.trim()) stmts.push(cur.trim());
+      cur = "";
       i++;
-      while (i < sql.length) {
-        if (sql[i] === '"' && sql[i + 1] === '"') {
-          current += '""';
-          i += 2;
-        } else if (sql[i] === '"') {
-          current += '"';
-          i++;
-          break;
-        } else {
-          current += sql[i];
-          i++;
-        }
-      }
-      continue;
-    }
-
-    // Statement terminator
-    if (ch === ";") {
-      const trimmed = current.trim();
-      if (trimmed) statements.push(trimmed);
-      current = "";
+    } else {
+      cur += ch;
       i++;
-      continue;
     }
-
-    current += ch;
-    i++;
   }
-
-  // Trailing statement without semicolon
-  const trimmed = current.trim();
-  if (trimmed) statements.push(trimmed);
-
-  return statements;
+  if (cur.trim()) stmts.push(cur.trim());
+  return stmts;
 }
 
-// ---------------------------------------------------------------------------
-// Interface
-// ---------------------------------------------------------------------------
-
 export interface DbAdapter {
-  /** Execute a DDL/DML statement (CREATE, ALTER, INSERT, UPDATE, DELETE). */
   execute(sql: string): Promise<void>;
-  /** Run a read-only SELECT and return rows. */
   query<T = Record<string, unknown>>(sql: string): Promise<T[]>;
-  /** Human-readable label for logging. */
   readonly label: string;
 }
 
-// ---------------------------------------------------------------------------
-// CF REST API adapter (remote D1)
-// ---------------------------------------------------------------------------
-
 export class CfRestAdapter implements DbAdapter {
   private readonly apiUrl: string;
-
   constructor(
     accountId: string,
     private apiToken: string,
@@ -134,129 +59,72 @@ export class CfRestAdapter implements DbAdapter {
   ) {
     this.apiUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
   }
-
-  async execute(sql: string): Promise<void> {
+  async execute(sql: string) {
     await this.run(sql);
   }
-
-  async query<T = Record<string, unknown>>(sql: string): Promise<T[]> {
+  async query<T = Record<string, unknown>>(sql: string) {
     return this.run(sql) as Promise<T[]>;
   }
-
   private async run(sql: string): Promise<unknown[]> {
     const res = await fetch(this.apiUrl, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiToken}`,
-        "Content-Type": "application/json",
-      },
+      headers: { Authorization: `Bearer ${this.apiToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ sql }),
     });
-
     const data = (await res.json()) as {
       success: boolean;
       errors?: Array<{ message: string }>;
       result?: Array<{ results?: unknown[] }>;
     };
-
-    if (!data.success) {
-      const msg = data.errors?.map((e) => e.message).join(", ") ?? "Unknown error";
-      throw new Error(msg);
-    }
-
-    return (data.result?.[0]?.results as unknown[]) ?? [];
+    if (!data.success)
+      throw new Error(data.errors?.map((e) => e.message).join(", ") ?? "Unknown error");
+    return data.result?.[0]?.results ?? [];
   }
 }
-
-// ---------------------------------------------------------------------------
-// Worker HTTP adapter (local cf dev)
-// ---------------------------------------------------------------------------
 
 export class WorkerHttpAdapter implements DbAdapter {
   constructor(
     private workerUrl: string,
     private workerSecret: string,
   ) {}
-
   get label() {
     return `local (${this.workerUrl})`;
   }
-
   async execute(sql: string): Promise<void> {
-    // Strip PRAGMA statements — Miniflare's local D1.exec() does not
-    // support PRAGMA. This is safe because the local DB is always fresh
-    // (cleaned before each E2E run), so FK constraints during table
-    // reconstruction are irrelevant.
+    // Miniflare local D1.exec() does not support PRAGMA or multi-statement SQL.
     const cleaned = sql
       .split("\n")
       .filter((line) => !/^\s*PRAGMA\b/i.test(line))
       .join("\n")
       .trim();
-
     if (!cleaned) return;
-
-    // Split into individual statements using a quote/comment-aware splitter.
-    // Miniflare's D1.exec() can't handle multi-statement SQL.
-    const statements = splitSqlStatements(cleaned);
-
-    for (const stmt of statements) {
-      await this.post("/api/v1/execute", stmt);
-    }
+    for (const stmt of splitSqlStatements(cleaned)) await this.post("/api/v1/execute", stmt);
   }
-
-  async query<T = Record<string, unknown>>(sql: string): Promise<T[]> {
+  async query<T = Record<string, unknown>>(sql: string) {
     return this.post("/api/v1/query", sql) as Promise<T[]>;
   }
-
   private async post(path: string, sql: string): Promise<unknown[]> {
     const res = await fetch(`${this.workerUrl}${path}`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.workerSecret}`,
-        "Content-Type": "application/json",
-      },
+      headers: { Authorization: `Bearer ${this.workerSecret}`, "Content-Type": "application/json" },
       body: JSON.stringify({ sql }),
     });
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`Worker ${path} returned ${res.status}: ${body}`);
-    }
-
-    const data = (await res.json()) as {
-      results?: unknown[];
-      error?: string;
-    };
-
+    if (!res.ok) throw new Error(`Worker ${path} returned ${res.status}: ${await res.text()}`);
+    const data = (await res.json()) as { results?: unknown[]; error?: string };
     if (data.error) throw new Error(data.error);
     return data.results ?? [];
   }
 }
 
-// ---------------------------------------------------------------------------
-// Factory
-// ---------------------------------------------------------------------------
-
-function loadEnvFile(path: string): NodeJS.Dict<string> {
-  return existsSync(path) ? parseEnv(readFileSync(path, "utf-8")) : {};
-}
-
 export function createAdapter(target: "prod" | "local"): DbAdapter {
-  if (target === "local") {
-    return new WorkerHttpAdapter("http://localhost:8787", "test-secret");
-  }
-
-  // Remote prod target needs CF credentials from .env
-  const root = resolve(import.meta.dir, "../..");
-  const env = { ...loadEnvFile(resolve(root, ".env")) };
-
+  if (target === "local") return new WorkerHttpAdapter("http://localhost:8787", "test-secret");
+  const envPath = resolve(import.meta.dir, "../..", ".env");
+  const env = existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf-8")) : {};
   const accountId = env.CF_ACCOUNT_ID ?? process.env.CF_ACCOUNT_ID;
   const apiToken = env.CF_API_TOKEN ?? process.env.CF_API_TOKEN;
-
   if (!accountId || !apiToken) {
     throw new Error("Missing CF_ACCOUNT_ID or CF_API_TOKEN (check .env or environment)");
   }
-
   const dbId = env.CF_D1_DATABASE_ID ?? process.env.CF_D1_DATABASE_ID;
   if (!dbId) throw new Error("Missing CF_D1_DATABASE_ID");
   return new CfRestAdapter(accountId, apiToken, dbId, `prod (${dbId})`);

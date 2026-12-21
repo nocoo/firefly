@@ -1,11 +1,6 @@
-// ---------------------------------------------------------------------------
-// Post author resolution — agent first, then human record
-// ---------------------------------------------------------------------------
-
 import "server-only";
 import type { PostWithAgent } from "@/models/types";
-import { getAgentAvatarUrl } from "./avatar";
-import { getHumanAvatarUrl } from "../human-avatar";
+import { getAgentAvatarUrl, getHumanAvatarUrl } from "../r2-assets";
 
 export interface PostAuthor {
   type: "human" | "agent";
@@ -40,6 +35,5 @@ export function getPostAuthorForMeta(
   post: PostWithAgent,
   siteUrl: string,
 ): { name: string; url: string } {
-  const author = getPostAuthor(post);
-  return { name: author.name, url: siteUrl };
+  return { name: getPostAuthor(post).name, url: siteUrl };
 }

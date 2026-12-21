@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Tag Entity Definition
-// ---------------------------------------------------------------------------
-
 import { z } from "zod";
 import {
   listTags,
@@ -12,7 +8,7 @@ import {
   deleteTag,
 } from "@/data/entities/tag";
 import type { Tag } from "@/models/types";
-import type { EntityConfig } from "../framework/types";
+import { renameKeys, type EntityConfig } from "../framework";
 
 export const tagEntity: EntityConfig<Tag> = {
   name: "tag",
@@ -36,13 +32,7 @@ export const tagEntity: EntityConfig<Tag> = {
     },
   },
   hooks: {
-    mapUpdateInput: (args) => {
-      const { new_slug, ...rest } = args;
-      if (new_slug !== undefined) {
-        return { ...rest, slug: new_slug };
-      }
-      return rest;
-    },
+    mapUpdateInput: (args) => renameKeys(args, { new_slug: "slug" }),
   },
   descriptions: {
     list: "List all tags ordered by name.",

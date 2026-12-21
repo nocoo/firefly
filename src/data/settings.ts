@@ -1,24 +1,18 @@
 import type { Db } from "@/lib/db";
-import { buildSetClauses } from "@/data/core/sql";
-import type { FieldDef } from "@/data/core/types";
-import { invalidatePublicContent } from "@/data/core/public-cache";
 import type { WechatSettings } from "@/models/wechat";
+import { createCache } from "@/lib/cache";
+import { buildSetClauses } from "@/data/core/sql";
+import { invalidatePublicContent } from "@/data/core/public-cache";
 
 export type FontStyle = "pingfang" | "classic" | "serif" | "sans";
 const FONT_STYLES: FontStyle[] = ["pingfang", "classic", "serif", "sans"];
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** A social link entry stored as JSON in the DB. */
 export interface SocialLink {
   name: string;
   url: string;
   brand: string;
 }
 
-/** Raw row shape from the DB */
 interface SiteSettingsRow {
   id: number;
   posts_per_page: number;
@@ -38,7 +32,6 @@ interface SiteSettingsRow {
   updated_at: number;
 }
 
-/** Parsed application-level settings */
 export interface SiteSettings extends WechatSettings {
   postsPerPage: number;
   commentsEnabled: boolean;
@@ -52,6 +45,18 @@ export interface SiteSettings extends WechatSettings {
   twitterHandle: string;
   socialLinks: SocialLink[];
   updatedAt: number;
+}
+
+export interface UpdateSiteSettingsInput extends Partial<WechatSettings> {
+  postsPerPage?: number;
+  commentsEnabled?: boolean;
+  fontStyle?: FontStyle;
+  siteName?: string;
+  siteTagline?: string;
+  siteDescription?: string;
+  authorEmail?: string;
+  twitterHandle?: string;
+  socialLinks?: SocialLink[];
 }
 
 const DEFAULTS: SiteSettings = {
@@ -72,13 +77,30 @@ const DEFAULTS: SiteSettings = {
   updatedAt: 0,
 };
 
-// ---------------------------------------------------------------------------
-// Process-level cache (TTL = 5 min)
-// ---------------------------------------------------------------------------
+const SETTINGS_FIELDS: Record<string, string> = {
+  postsPerPage: "posts_per_page",
+  commentsEnabled: "comments_enabled",
+  fontStyle: "font_style",
+  siteName: "site_name",
+  siteTagline: "site_tagline",
+  siteDescription: "site_description",
+  authorEmail: "author_email",
+  twitterHandle: "twitter_handle",
+  socialLinks: "social_links",
+  wechatName: "wechat_name",
+  wechatQrImageUrl: "wechat_qr_image_url",
+  wechatAvatarUrl: "wechat_avatar_url",
+};
 
-let cached: SiteSettings | null = null;
-let cachedAt = 0;
-const TTL = 5 * 60 * 1000;
+const STRING_LIMITS: Record<string, number> = {
+  siteName: 255,
+  siteTagline: 500,
+  siteDescription: 1000,
+  authorEmail: 255,
+  twitterHandle: 50,
+};
+
+const settingsCache = createCache<SiteSettings>(5 * 60 * 1000);
 
 function parseSocialLinks(raw: string): SocialLink[] {
   try {
@@ -119,129 +141,53 @@ function parseRow(row: SiteSettingsRow): SiteSettings {
   };
 }
 
-/**
- * Get site settings with process-level caching.
- * Cache is invalidated after TTL or by calling `invalidateSettingsCache()`.
- */
 export async function getSiteSettings(db: Db, useCache = true): Promise<SiteSettings> {
-  if (!useCache) return getSiteSettingsUncached(db);
-  if (cached && Date.now() - cachedAt < TTL) return cached;
-
-  cached = await getSiteSettingsUncached(db);
-  cachedAt = Date.now();
-  return cached;
-}
-
-async function getSiteSettingsUncached(db: Db): Promise<SiteSettings> {
+  if (useCache) {
+    const hit = settingsCache.get();
+    if (hit) return hit;
+  }
   const row = await db.firstOrNull<SiteSettingsRow>("SELECT * FROM site_settings WHERE id = 1");
-
-  return row ? parseRow(row) : { ...DEFAULTS };
+  const parsed = row ? parseRow(row) : { ...DEFAULTS };
+  if (useCache) settingsCache.set(parsed);
+  return parsed;
 }
 
-/** Force next `getSiteSettings` call to re-fetch from DB. */
 export function invalidateSettingsCache(): void {
-  cached = null;
-  cachedAt = 0;
+  settingsCache.invalidate();
   invalidatePublicContent();
 }
 
-// ---------------------------------------------------------------------------
-// Update
-// ---------------------------------------------------------------------------
-
-export interface UpdateSiteSettingsInput extends Partial<WechatSettings> {
-  postsPerPage?: number;
-  commentsEnabled?: boolean;
-  fontStyle?: FontStyle;
-  siteName?: string;
-  siteTagline?: string;
-  siteDescription?: string;
-  authorEmail?: string;
-  twitterHandle?: string;
-  socialLinks?: SocialLink[];
-  // Note: siteLogoVersion is intentionally NOT here.
-  // It is managed exclusively by updateSiteLogoVersion().
-}
-
-// Field map for buildSetClauses (D5: camelCase → snake_case)
-const settingsFields: Record<string, FieldDef> = {
-  postsPerPage: { column: "posts_per_page" },
-  commentsEnabled: { column: "comments_enabled" },
-  fontStyle: { column: "font_style" },
-  siteName: { column: "site_name" },
-  siteTagline: { column: "site_tagline" },
-  siteDescription: { column: "site_description" },
-  authorEmail: { column: "author_email" },
-  twitterHandle: { column: "twitter_handle" },
-  socialLinks: { column: "social_links" },
-  wechatName: { column: "wechat_name" },
-  wechatQrImageUrl: { column: "wechat_qr_image_url" },
-  wechatAvatarUrl: { column: "wechat_avatar_url" },
-};
-
-/**
- * Normalize input values before building SET clauses.
- * Applies clamping, slicing, bool→int, and JSON.stringify.
- */
 function normalizeSettingsInput(input: UpdateSiteSettingsInput): Record<string, unknown> {
-  const normalized: Record<string, unknown> = {};
-
+  const out: Record<string, unknown> = { ...input };
   if (input.postsPerPage !== undefined) {
-    normalized.postsPerPage = Math.max(1, Math.min(100, input.postsPerPage));
+    out.postsPerPage = Math.max(1, Math.min(100, input.postsPerPage));
   }
-  if (input.commentsEnabled !== undefined) {
-    normalized.commentsEnabled = input.commentsEnabled ? 1 : 0;
+  if (input.commentsEnabled !== undefined) out.commentsEnabled = input.commentsEnabled ? 1 : 0;
+  if (input.socialLinks !== undefined) out.socialLinks = JSON.stringify(input.socialLinks);
+  for (const [key, max] of Object.entries(STRING_LIMITS)) {
+    const val = out[key];
+    if (typeof val === "string") out[key] = val.slice(0, max);
   }
-  if (input.fontStyle !== undefined) normalized.fontStyle = input.fontStyle;
-  if (input.siteName !== undefined) normalized.siteName = input.siteName.slice(0, 255);
-  if (input.siteTagline !== undefined) normalized.siteTagline = input.siteTagline.slice(0, 500);
-  if (input.siteDescription !== undefined)
-    normalized.siteDescription = input.siteDescription.slice(0, 1000);
-  if (input.authorEmail !== undefined) normalized.authorEmail = input.authorEmail.slice(0, 255);
-  if (input.twitterHandle !== undefined)
-    normalized.twitterHandle = input.twitterHandle.slice(0, 50);
-  if (input.socialLinks !== undefined) normalized.socialLinks = JSON.stringify(input.socialLinks);
-  if (input.wechatName !== undefined) normalized.wechatName = input.wechatName;
-  if (input.wechatQrImageUrl !== undefined) normalized.wechatQrImageUrl = input.wechatQrImageUrl;
-  if (input.wechatAvatarUrl !== undefined) normalized.wechatAvatarUrl = input.wechatAvatarUrl;
-
-  return normalized;
+  return out;
 }
 
 export async function updateSiteSettings(
   db: Db,
   input: UpdateSiteSettingsInput,
 ): Promise<SiteSettings> {
-  const normalized = normalizeSettingsInput(input);
-  const { setClauses, params } = buildSetClauses(normalized, settingsFields);
-
-  if (setClauses.length === 0) {
-    return getSiteSettings(db);
-  }
-
+  const { setClauses, params } = buildSetClauses(normalizeSettingsInput(input), SETTINGS_FIELDS);
+  if (setClauses.length === 0) return getSiteSettings(db);
   setClauses.push("updated_at = unixepoch()");
-
   await db.execute(`UPDATE site_settings SET ${setClauses.join(", ")} WHERE id = 1`, params);
-
   invalidateSettingsCache();
   return getSiteSettings(db);
 }
 
-// ---------------------------------------------------------------------------
-// Site logo version (dedicated writer)
-// ---------------------------------------------------------------------------
-
-/**
- * Update the site logo version. Pass null to remove the custom logo.
- * This is the only way to change `site_logo_version` — the general
- * `updateSiteSettings()` does not accept it.
- */
 export async function updateSiteLogoVersion(db: Db, version: string | null): Promise<SiteSettings> {
   await db.execute(
     "UPDATE site_settings SET site_logo_version = ?, updated_at = unixepoch() WHERE id = 1",
     [version],
   );
-
   invalidateSettingsCache();
   return getSiteSettings(db);
 }
@@ -250,26 +196,13 @@ export async function updateDefaultHumanId(db: Db, humanId: string): Promise<Sit
   const human = await db.firstOrNull<{ id: string }>("SELECT id FROM humans WHERE id = ?", [
     humanId,
   ]);
-  if (!human) {
-    throw new Error("Default human not found");
-  }
-
+  if (!human) throw new Error("Default human not found");
   await db.execute(
     "UPDATE site_settings SET default_human_id = ?, updated_at = unixepoch() WHERE id = 1",
     [humanId],
   );
-
   invalidateSettingsCache();
   return getSiteSettings(db);
 }
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
-/** @internal — exposed for unit tests only */
-export const _testHelpers = {
-  parseRow,
-  parseSocialLinks,
-  DEFAULTS,
-};
+export const _testHelpers = { parseRow, parseSocialLinks, DEFAULTS };

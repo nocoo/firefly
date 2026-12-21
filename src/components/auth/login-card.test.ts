@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { ThemeProvider } from "@nocoo/basalt";
 
 let mockSearchParams = new URLSearchParams();
 
@@ -12,12 +13,11 @@ vi.mock("next-auth/react", () => ({
   signIn: vi.fn(),
 }));
 
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
-}));
-
 import { APP_VERSION } from "@/lib/version";
 import { LoginCard } from "./login-card";
+
+const renderLogin = (logoUrl: string | null) =>
+  renderToStaticMarkup(createElement(ThemeProvider, null, createElement(LoginCard, { logoUrl })));
 
 describe("LoginCard", () => {
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe("LoginCard", () => {
   });
 
   it("renders Basalt LoginScreen and LoginBadge with Firefly branding and default logo", () => {
-    const html = renderToStaticMarkup(createElement(LoginCard, { logoUrl: null }));
+    const html = renderLogin(null);
 
     expect(html).toContain('data-slot="login-screen"');
     expect(html).toContain('data-slot="login-badge"');
@@ -47,16 +47,14 @@ describe("LoginCard", () => {
   });
 
   it("renders custom logoUrl when provided", () => {
-    const html = renderToStaticMarkup(
-      createElement(LoginCard, { logoUrl: "https://cdn.example.com/logo-80.png" }),
-    );
+    const html = renderLogin("https://cdn.example.com/logo-80.png");
 
     expect(html).toContain('src="https://cdn.example.com/logo-80.png"');
   });
 
   it("renders access denied error when error=AccessDenied", () => {
     mockSearchParams = new URLSearchParams("error=AccessDenied");
-    const html = renderToStaticMarkup(createElement(LoginCard, { logoUrl: null }));
+    const html = renderLogin(null);
 
     expect(html).toContain('role="alert"');
     expect(html).toContain("您的账户未被授权访问此应用程序。");
@@ -64,7 +62,7 @@ describe("LoginCard", () => {
 
   it("renders generic error for other error codes", () => {
     mockSearchParams = new URLSearchParams("error=OAuthCallback");
-    const html = renderToStaticMarkup(createElement(LoginCard, { logoUrl: null }));
+    const html = renderLogin(null);
 
     expect(html).toContain('role="alert"');
     expect(html).toContain("登录失败，请重试。");

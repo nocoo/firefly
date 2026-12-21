@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { LoginCard } from "@/components/auth/login-card";
 import { getDb } from "@/lib/db";
 import { getSiteSettings } from "@/data/settings";
-import { getLogoUrl } from "@/lib/logo";
+import { getLogoUrl } from "@/lib/r2-assets";
 import { resolveCallbackUrl } from "@/lib/safe-callback";
 
 export const metadata: Metadata = {
@@ -17,15 +17,13 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
-  const callbackUrl = resolveCallbackUrl(params.callbackUrl);
+  const callbackUrl = resolveCallbackUrl((await searchParams).callbackUrl);
+  if (await auth()) redirect(callbackUrl);
 
-  const session = await auth();
-  if (session) redirect(callbackUrl);
-
-  const db = getDb();
-  const settings = await getSiteSettings(db);
-  const logoUrl = settings.siteLogoVersion ? getLogoUrl(settings.siteLogoVersion, 80) : null;
-
-  return <LoginCard logoUrl={logoUrl} />;
+  const settings = await getSiteSettings(getDb());
+  return (
+    <LoginCard
+      logoUrl={settings.siteLogoVersion ? getLogoUrl(settings.siteLogoVersion, 80) : null}
+    />
+  );
 }

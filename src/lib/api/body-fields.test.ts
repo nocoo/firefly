@@ -1,35 +1,23 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { BodyFieldTypeError, readOptionalBodyString } from "./body-fields";
 
 describe("readOptionalBodyString", () => {
-  it("returns null when key is explicitly null", () => {
-    expect(readOptionalBodyString({ podcastUrl: null }, "podcastUrl", "podcast_url")).toBeNull();
-    expect(readOptionalBodyString({ podcast_url: null }, "podcastUrl", "podcast_url")).toBeNull();
+  it.each([
+    [{ podcastUrl: null }, null],
+    [{ podcast_url: null }, null],
+    [{}, undefined],
+    [{ podcastUrl: "https://his.fm/episodes/a/b" }, "https://his.fm/episodes/a/b"],
+    [{ podcast_url: "https://his.fm/episodes/a/b" }, "https://his.fm/episodes/a/b"],
+  ])("reads %j -> %j", (body, expected) => {
+    expect(readOptionalBodyString(body, "podcastUrl", "podcast_url")).toBe(expected);
   });
 
-  it("returns undefined when key is absent", () => {
-    expect(readOptionalBodyString({}, "podcastUrl", "podcast_url")).toBeUndefined();
-  });
-
-  it("returns string when present", () => {
-    expect(
-      readOptionalBodyString(
-        { podcast_url: "https://his.fm/episodes/a/b" },
-        "podcastUrl",
-        "podcast_url",
-      ),
-    ).toBe("https://his.fm/episodes/a/b");
-  });
-
-  it("throws for non-string values", () => {
-    expect(() => readOptionalBodyString({ podcastUrl: 1 }, "podcastUrl", "podcast_url")).toThrow(
-      BodyFieldTypeError,
-    );
-    expect(() =>
-      readOptionalBodyString({ podcast_url: false }, "podcastUrl", "podcast_url"),
-    ).toThrow(BodyFieldTypeError);
-    expect(() => readOptionalBodyString({ human_id: [] }, "humanId", "human_id")).toThrow(
-      BodyFieldTypeError,
-    );
-  });
+  it.each([{ podcastUrl: 1 }, { podcast_url: false }, { podcast_url: [] }])(
+    "throws BodyFieldTypeError for %j",
+    (body) => {
+      expect(() => readOptionalBodyString(body, "podcastUrl", "podcast_url")).toThrow(
+        BodyFieldTypeError,
+      );
+    },
+  );
 });

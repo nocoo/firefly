@@ -1,7 +1,6 @@
-import NextAuth from "next-auth";
+import NextAuth, { type Session } from "next-auth";
 import Google from "next-auth/providers/google";
-import { isEmailAllowed, isE2EMode } from "./auth-utils";
-import type { Session } from "next-auth";
+import { isE2EMode, isEmailAllowed } from "./auth-utils";
 
 export { isEmailAllowed } from "./auth-utils";
 
@@ -12,13 +11,10 @@ export const {
   auth: nextAuth,
 } = NextAuth({
   providers: [Google],
-  pages: {
-    signIn: "/login",
-  },
+  pages: { signIn: "/login" },
   callbacks: {
     signIn({ profile }) {
-      if (!profile?.email) return false;
-      return isEmailAllowed(profile.email);
+      return !!profile?.email && isEmailAllowed(profile.email);
     },
     jwt({ token, profile }) {
       if (profile) {
@@ -37,41 +33,18 @@ export const {
       return session;
     },
   },
-  session: {
-    strategy: "jwt",
-  },
+  session: { strategy: "jwt" },
 });
 
-/**
- * Mock session for E2E testing.
- * Returned by auth() when E2E_SKIP_AUTH=true and CI=true (or NODE_ENV != production).
- */
 const E2E_MOCK_SESSION: Session = {
-  user: {
-    name: "E2E Test User",
-    email: "e2e@test.local",
-    image: null,
-  },
-  expires: new Date(Date.now() + 86400000).toISOString(), // 24 hours from now
+  user: { name: "E2E Test User", email: "e2e@test.local", image: null },
+  expires: new Date(Date.now() + 86400000).toISOString(),
 };
 
-/**
- * Wrapper around NextAuth's auth() that returns a mock session in E2E mode.
- * This allows admin API routes to work correctly during E2E tests.
- */
 export async function auth(): Promise<Session | null> {
-  if (isE2EMode()) {
-    return E2E_MOCK_SESSION;
-  }
-  return nextAuth();
+  return isE2EMode() ? E2E_MOCK_SESSION : nextAuth();
 }
 
-/**
- * Server-side helper: returns true when the current request has an
- * authenticated admin session.  Reusable across any server component
- * that needs a simple "is this user an admin?" check.
- */
 export async function isAdminSession(): Promise<boolean> {
-  const session = await auth();
-  return !!session?.user;
+  return !!(await auth())?.user;
 }

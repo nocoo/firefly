@@ -1,15 +1,7 @@
-// ---------------------------------------------------------------------------
-// Shared test utilities for the entity data layer
-// ---------------------------------------------------------------------------
-
-import { vi } from "bun:test";
+import { vi } from "vitest";
 import type { Db } from "@/lib/db";
-import type { Post, PostWithCategory, PostWithAgent } from "@/models/types";
+import type { PostWithAgent } from "@/models/types";
 
-/**
- * Create a mock Db with all methods stubbed as vi.fn().
- * Each test case overrides specific methods as needed.
- */
 export function createMockDb(): Db {
   return {
     query: vi.fn(),
@@ -20,11 +12,7 @@ export function createMockDb(): Db {
   };
 }
 
-/**
- * Create a mock Post with default values.
- * Override specific fields as needed for tests.
- */
-export function createMockPost(overrides: Partial<Post> = {}): Post {
+export function createMockPostWithAgent(overrides: Partial<PostWithAgent> = {}): PostWithAgent {
   return {
     id: "post_123",
     title: "Test Post",
@@ -51,30 +39,8 @@ export function createMockPost(overrides: Partial<Post> = {}): Post {
     published_at: 1700000000,
     created_at: 1700000000,
     updated_at: 1700000000,
-    ...overrides,
-  };
-}
-
-/**
- * Create a mock PostWithCategory with default values.
- */
-export function createMockPostWithCategory(
-  overrides: Partial<PostWithCategory> = {},
-): PostWithCategory {
-  return {
-    ...createMockPost(),
     category_name: "Test Category",
     category_slug: "test-category",
-    ...overrides,
-  };
-}
-
-/**
- * Create a mock PostWithAgent with default values.
- */
-export function createMockPostWithAgent(overrides: Partial<PostWithAgent> = {}): PostWithAgent {
-  return {
-    ...createMockPostWithCategory(),
     agent_name: null,
     agent_slug: null,
     agent_avatar_version: null,

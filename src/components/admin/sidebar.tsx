@@ -1,102 +1,92 @@
 "use client";
 
-import { APP_VERSION } from "@/lib/version";
-import { usePathname, useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  LayoutDashboard,
-  FileText,
-  FolderOpen,
-  Tags,
-  Image,
-  Settings,
-  ExternalLink,
-  Bot,
-  KeyRound,
-  Fingerprint,
-  CloudUpload,
-  Activity,
-  Users,
-  UserRound,
-} from "@nocoo/basalt/icons";
-import {
-  Sidebar,
-  SidebarHeader,
-  SidebarBrand,
-  SidebarToggle,
-  SidebarAction,
-  SidebarItem,
-  SidebarNav,
-  SidebarGroup,
-  SidebarFooter,
-  SidebarUser,
-  SidebarSearch,
-  Link,
   Avatar,
   AvatarFallback,
   AvatarImage,
+  Link,
+  Sidebar,
+  SidebarBrand,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarIconItem,
+  SidebarItem,
+  SidebarNav,
+  SidebarSearch,
+  SidebarToggle,
+  SidebarUser,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from "@nocoo/basalt";
+import { useSidebar } from "@nocoo/basalt/components/sidebar";
+import {
+  Activity,
+  Bot,
+  CloudUpload,
+  ExternalLink,
+  FileText,
+  Fingerprint,
+  FolderOpen,
+  Image,
+  KeyRound,
+  LayoutDashboard,
+  Settings,
+  Tags,
+  UserRound,
+  Users,
+} from "@nocoo/basalt/icons";
 import { useCommandPalette } from "@/components/admin/command-palette";
+import { APP_VERSION } from "@/lib/version";
 
-interface NavItem {
-  title: string;
-  href: string;
-  icon: React.ElementType;
-  external?: boolean;
-}
+type NavEntry = readonly [title: string, href: string, icon: React.ElementType, external?: boolean];
 
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-const VISIT_SITE_ITEM: NavItem = {
-  title: "访问站点",
-  href: "/",
-  icon: ExternalLink,
-  external: true,
-};
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "概览",
-    items: [
-      { title: "仪表盘", href: "/admin", icon: LayoutDashboard },
-      { title: "系统监控", href: "/admin/system", icon: Activity },
+const VISIT_SITE: NavEntry = ["访问站点", "/", ExternalLink, true];
+const NAV_GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<NavEntry>]> = [
+  [
+    "概览",
+    [
+      ["仪表盘", "/admin", LayoutDashboard],
+      ["系统监控", "/admin/system", Activity],
     ],
-  },
-  {
-    label: "内容",
-    items: [
-      { title: "文章", href: "/admin/posts", icon: FileText },
-      { title: "分类", href: "/admin/categories", icon: FolderOpen },
-      { title: "标签", href: "/admin/tags", icon: Tags },
-      { title: "媒体库", href: "/admin/media", icon: Image },
+  ],
+  [
+    "内容",
+    [
+      ["文章", "/admin/posts", FileText],
+      ["分类", "/admin/categories", FolderOpen],
+      ["标签", "/admin/tags", Tags],
+      ["媒体库", "/admin/media", Image],
     ],
-  },
-  {
-    label: "作者",
-    items: [
-      { title: "作者", href: "/admin/authors", icon: UserRound },
-      { title: "AI 代理", href: "/admin/ai-agents", icon: Users },
+  ],
+  [
+    "作者",
+    [
+      ["作者", "/admin/authors", UserRound],
+      ["AI 代理", "/admin/ai-agents", Users],
     ],
-  },
-  {
-    label: "系统",
-    items: [
-      { title: "通用设置", href: "/admin/settings", icon: Settings },
-      { title: "站点身份", href: "/admin/site-identity", icon: Fingerprint },
-      { title: "AI 设置", href: "/admin/ai-settings", icon: Bot },
-      { title: "MCP 令牌", href: "/admin/mcp", icon: KeyRound },
-      { title: "备份", href: "/admin/backup", icon: CloudUpload },
+  ],
+  [
+    "系统",
+    [
+      ["通用设置", "/admin/settings", Settings],
+      ["站点身份", "/admin/site-identity", Fingerprint],
+      ["AI 设置", "/admin/ai-settings", Bot],
+      ["MCP 令牌", "/admin/mcp", KeyRound],
+      ["备份", "/admin/backup", CloudUpload],
     ],
-  },
+  ],
 ];
+const ALL_ITEMS = NAV_GROUPS.flatMap(([, items]) => items);
+const EXTERNAL_CLASS = "my-basalt-space-lg bg-basalt-primary text-basalt-primary-foreground";
 
 interface AdminSidebarProps {
   resizable?: boolean;
-  /** When set, brand toggle dismisses the mobile drawer instead of collapsing the rail. */
   onMobileDismiss?: () => void;
   user: {
     name?: string | null | undefined;
@@ -105,80 +95,80 @@ interface AdminSidebarProps {
   };
 }
 
-function NavItemButton({
-  item,
-  active,
-  onNavigate,
-}: {
-  item: NavItem;
-  active: boolean;
-  onNavigate: (item: NavItem, event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  return (
-    <SidebarItem
-      active={active}
-      icon={<item.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-      label={item.title}
-      onClick={(event) => onNavigate(item, event)}
-      onAuxClick={(event) => onNavigate(item, event)}
-    />
-  );
-}
-
-function NavGroupSection({
-  group,
-  isItemActive,
-  onNavigate,
-}: {
-  group: NavGroup;
-  isItemActive: (item: NavItem) => boolean;
-  onNavigate: (item: NavItem, event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  return (
-    <SidebarGroup label={group.label}>
-      {group.items.map((item) => (
-        <NavItemButton
-          key={item.href}
-          item={item}
-          active={isItemActive(item)}
-          onNavigate={onNavigate}
-        />
-      ))}
-    </SidebarGroup>
-  );
-}
-
 function AdminSidebarNav({
-  isItemActive,
+  pathname,
   onNavigate,
 }: {
-  isItemActive: (item: NavItem) => boolean;
-  onNavigate: (item: NavItem, event: MouseEvent<HTMLButtonElement>) => void;
+  pathname: string;
+  onNavigate: (
+    href: string,
+    external: boolean | undefined,
+    event: MouseEvent<HTMLButtonElement>,
+  ) => void;
 }) {
+  const { collapsed, peeking } = useSidebar();
   const { setOpen: openSearch } = useCommandPalette();
+  const rail = collapsed && !peeking;
+
+  const renderItem = ([title, href, Icon, external]: NavEntry) => {
+    const active =
+      !external &&
+      (href === "/admin"
+        ? pathname === "/admin"
+        : pathname === href || pathname.startsWith(`${href}/`));
+    const shared = {
+      active,
+      "aria-label": title,
+      className: external ? EXTERNAL_CLASS : "",
+      onClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, external, e),
+      onAuxClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, external, e),
+    };
+    if (rail) {
+      return (
+        <Tooltip key={href} delayDuration={0}>
+          <TooltipTrigger asChild>
+            <SidebarIconItem {...shared}>
+              <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            </SidebarIconItem>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={8}>
+            {title}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+    return (
+      <SidebarItem key={href} {...shared}>
+        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <span className="flex-1 truncate text-left">{title}</span>
+        {external && (
+          <ExternalLink
+            className="h-3 w-3 shrink-0 text-basalt-primary-foreground/80"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+        )}
+      </SidebarItem>
+    );
+  };
 
   return (
     <SidebarNav aria-label="管理导航">
-      <SidebarSearch shortcut="⌘K" onClick={() => openSearch(true)}>
+      <SidebarSearch
+        shortcut="⌘K"
+        onClick={() => openSearch(true)}
+        aria-label={rail ? "搜索 (⌘K)" : undefined}
+      >
         搜索
       </SidebarSearch>
-      <SidebarAction
-        variant="primary"
-        icon={<ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
-        className="my-basalt-space-lg"
-        onClick={(event) => onNavigate(VISIT_SITE_ITEM, event)}
-        onAuxClick={(event) => onNavigate(VISIT_SITE_ITEM, event)}
-      >
-        {VISIT_SITE_ITEM.title}
-      </SidebarAction>
-      {NAV_GROUPS.map((group) => (
-        <NavGroupSection
-          key={group.label}
-          group={group}
-          isItemActive={isItemActive}
-          onNavigate={onNavigate}
-        />
-      ))}
+      {renderItem(VISIT_SITE)}
+      {rail
+        ? ALL_ITEMS.map(renderItem)
+        : NAV_GROUPS.map(([label, items]) => (
+            <SidebarGroup key={label} label={label}>
+              {items.map(renderItem)}
+            </SidebarGroup>
+          ))}
     </SidebarNav>
   );
 }
@@ -187,18 +177,16 @@ export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminS
   const pathname = usePathname();
   const router = useRouter();
 
-  const isItemActive = (item: NavItem) => {
-    if (item.external) return false;
-    if (item.href === "/admin") return pathname === "/admin";
-    return pathname === item.href || pathname.startsWith(`${item.href}/`);
-  };
-
-  const navigate = (item: NavItem, event: MouseEvent<HTMLButtonElement>) => {
-    if (event.type === "auxclick" && event.button !== 1) return;
-    if (item.external || event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) {
-      window.open(item.href, "_blank", "noopener,noreferrer");
+  const navigate = (
+    href: string,
+    external: boolean | undefined,
+    e: MouseEvent<HTMLButtonElement>,
+  ) => {
+    if (e.type === "auxclick" && e.button !== 1) return;
+    if (external || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+      window.open(href, "_blank", "noopener,noreferrer");
     } else {
-      router.push(item.href);
+      router.push(href);
     }
   };
 
@@ -209,43 +197,43 @@ export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminS
     .slice(0, 2)
     .toUpperCase();
 
-  const userAvatar = (
-    <Avatar>
-      {user.image && <AvatarImage src={user.image} alt={user.name ?? "用户"} />}
-      <AvatarFallback>{initials}</AvatarFallback>
-    </Avatar>
-  );
-
-  const brandAction = onMobileDismiss ? (
-    <SidebarToggle mode="dismiss" onDismiss={onMobileDismiss} dismissLabel="关闭导航" />
-  ) : (
-    <SidebarToggle expandLabel="展开侧边栏" collapseLabel="收起侧边栏" />
-  );
-
   return (
-    <Sidebar resizable={resizable}>
-      <SidebarHeader>
-        <SidebarBrand
-          logo={
-            <Link href="/admin" aria-label="管理首页">
-              <img src="/logo-80.png" alt="Firefly" width={24} height={24} />
-            </Link>
-          }
-          name="Firefly"
-          version={`v${APP_VERSION}`}
-          action={brandAction}
-        />
-      </SidebarHeader>
-      <AdminSidebarNav isItemActive={isItemActive} onNavigate={navigate} />
-      <SidebarFooter>
-        <SidebarUser
-          avatar={userAvatar}
-          name={user.name ?? "管理员"}
-          email={user.email}
-          signOutLabel="退出登录"
-          onSignOut={() => signOut({ callbackUrl: "/login" })}
-        />
-      </SidebarFooter>
-    </Sidebar>
+    <TooltipProvider delayDuration={0}>
+      <Sidebar resizable={resizable}>
+        <SidebarHeader>
+          <SidebarBrand
+            logo={
+              <Link href="/admin" aria-label="管理首页">
+                <img src="/logo-80.png" alt="Firefly" width={24} height={24} />
+              </Link>
+            }
+            name="Firefly"
+            version={`v${APP_VERSION}`}
+            action={
+              onMobileDismiss ? (
+                <SidebarToggle mode="dismiss" onDismiss={onMobileDismiss} dismissLabel="关闭导航" />
+              ) : (
+                <SidebarToggle expandLabel="展开侧边栏" collapseLabel="收起侧边栏" />
+              )
+            }
+          />
+        </SidebarHeader>
+        <AdminSidebarNav pathname={pathname} onNavigate={navigate} />
+        <SidebarFooter>
+          <SidebarUser
+            avatar={
+              <Avatar>
+                {user.image && <AvatarImage src={user.image} alt={user.name ?? "用户"} />}
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+            }
+            name={user.name ?? "管理员"}
+            email={user.email}
+            signOutLabel="退出登录"
+            onSignOut={() => signOut({ callbackUrl: "/login" })}
+          />
+        </SidebarFooter>
+      </Sidebar>
+    </TooltipProvider>
   );
 }

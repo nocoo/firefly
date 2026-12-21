@@ -1,181 +1,64 @@
-/**
- * L2 API E2E — Admin Posts and Search endpoints
- *
- * Covers: GET /api/admin/posts, PATCH /api/admin/posts/batch,
- *         GET /api/admin/search
- */
-const BASE = process.env.E2E_BASE_URL ?? "http://localhost:17028";
-
-// ---------------------------------------------------------------------------
-// GET /api/admin/posts
-// ---------------------------------------------------------------------------
+import { api } from "./client";
 
 describe.concurrent("GET /api/admin/posts", () => {
-  it("returns list of all posts (including drafts)", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts`);
-    expect(res.status).toBe(200);
+  it("lists posts and supports status, pagination, sort, and year filters", async () => {
+    const all = await api.get("/api/admin/posts");
+    expect(all.res.status).toBe(200);
+    expect(all.data).toHaveProperty("total");
+    expect(Array.isArray(all.data.posts)).toBe(true);
 
-    const body = await res.json();
-    expect(body).toHaveProperty("posts");
-    expect(body).toHaveProperty("total");
-    expect(Array.isArray(body.posts)).toBe(true);
-  });
+    const drafts = await api.get("/api/admin/posts?status=draft");
+    expect(drafts.res.status).toBe(200);
+    for (const p of drafts.data.posts) expect(p.status).toBe("draft");
 
-  it("supports status filter", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts?status=draft`);
-    expect(res.status).toBe(200);
+    const paged = await api.get("/api/admin/posts?page=1&pageSize=5");
+    expect(paged.res.status).toBe(200);
+    expect(paged.data.posts.length).toBeLessThanOrEqual(5);
 
-    const body = await res.json();
-    expect(body).toHaveProperty("posts");
-    // All returned posts should be drafts (if any)
-    for (const post of body.posts) {
-      expect(post.status).toBe("draft");
-    }
-  });
+    const sorted = await api.get("/api/admin/posts?sort_by=created_at&sort_order=desc");
+    expect(sorted.res.status).toBe(200);
+    expect(sorted.data).toHaveProperty("posts");
 
-  it("supports pagination", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts?page=1&pageSize=5`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body.posts.length).toBeLessThanOrEqual(5);
-  });
-
-  it("supports sort_by and sort_order", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts?sort_by=created_at&sort_order=desc`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toHaveProperty("posts");
-  });
-
-  it("supports year and month filters", async () => {
-    const year = new Date().getFullYear();
-    const res = await fetch(`${BASE}/api/admin/posts?year=${year}`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toHaveProperty("posts");
+    const yearly = await api.get(`/api/admin/posts?year=${new Date().getFullYear()}`);
+    expect(yearly.res.status).toBe(200);
+    expect(yearly.data).toHaveProperty("posts");
   });
 });
-
-// ---------------------------------------------------------------------------
-// PATCH /api/admin/posts/batch
-// ---------------------------------------------------------------------------
 
 describe.concurrent("PATCH /api/admin/posts/batch", () => {
-  it("returns 400 when ids is empty", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: [],
-        updates: { status: "archived" },
-      }),
-    });
-
-    expect(res.status).toBe(400);
+  it.each([
+    { ids: [], updates: { status: "archived" } },
+    { ids: "not-an-array", updates: { status: "archived" } },
+    { ids: ["some-id"] },
+    { ids: ["some-id"], updates: { status: "invalid-status" } },
+    { ids: ["some-id"], updates: { unknownField: "value" } },
+  ])("returns 400 for invalid batch payload %o", async (body) => {
+    expect((await api.patch("/api/admin/posts/batch", body)).res.status).toBe(400);
   });
 
-  it("returns 400 when ids is not an array", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: "not-an-array",
-        updates: { status: "archived" },
-      }),
+  it("updates posts with valid status (0 changed for non-existent IDs)", async () => {
+    const { res, data } = await api.patch("/api/admin/posts/batch", {
+      ids: ["nonexistent-id-1", "nonexistent-id-2"],
+      updates: { status: "archived" },
     });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 when updates is missing", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: ["some-id"],
-      }),
-    });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 for invalid status", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: ["some-id"],
-        updates: { status: "invalid-status" },
-      }),
-    });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 when updates has no valid fields", async () => {
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: ["some-id"],
-        updates: { unknownField: "value" },
-      }),
-    });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("updates posts with valid status", async () => {
-    // Use non-existent IDs - should return 0 changed but not error
-    const res = await fetch(`${BASE}/api/admin/posts/batch`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ids: ["nonexistent-id-1", "nonexistent-id-2"],
-        updates: { status: "archived" },
-      }),
-    });
-
     expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toHaveProperty("changed");
-    expect(body.changed).toBe(0);
+    expect(data.changed).toBe(0);
   });
 });
 
-// ---------------------------------------------------------------------------
-// GET /api/admin/search
-// ---------------------------------------------------------------------------
-
 describe.concurrent("GET /api/admin/search", () => {
-  it("returns empty results for empty query", async () => {
-    const res = await fetch(`${BASE}/api/admin/search?q=`);
-    expect(res.status).toBe(200);
+  it("handles empty, valid, and non-matching queries", async () => {
+    const empty = await api.get("/api/admin/search?q=");
+    expect(empty.res.status).toBe(200);
+    expect(empty.data).toMatchObject({ posts: [], total: 0 });
 
-    const body = await res.json();
-    expect(body.posts).toEqual([]);
-    expect(body.total).toBe(0);
-  });
+    const valid = await api.get("/api/admin/search?q=test");
+    expect(valid.res.status).toBe(200);
+    expect(valid.data).toHaveProperty("total");
+    expect(Array.isArray(valid.data.posts)).toBe(true);
 
-  it("returns search results for valid query", async () => {
-    const res = await fetch(`${BASE}/api/admin/search?q=test`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toHaveProperty("posts");
-    expect(body).toHaveProperty("total");
-    expect(Array.isArray(body.posts)).toBe(true);
-  });
-
-  it("returns results for query with no matches", async () => {
-    const res = await fetch(`${BASE}/api/admin/search?q=xyznonexistentquery123`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body.posts).toEqual([]);
+    const none = await api.get("/api/admin/search?q=xyznonexistentquery123");
+    expect(none.res.status).toBe(200);
+    expect(none.data.posts).toEqual([]);
   });
 });

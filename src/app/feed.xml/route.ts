@@ -20,27 +20,20 @@ export async function GET() {
 async function buildFeed(): Promise<string> {
   const db = getDb();
   const [{ posts }, settings, defaultHuman] = await Promise.all([
-    listPosts(db, {
-      status: "published",
-      pageSize: 50,
-    }),
+    listPosts(db, { status: "published", pageSize: 50 }),
     getSiteSettings(db),
     getDefaultHuman(db),
   ]);
 
   const defaultHumanName = defaultHuman?.name ?? settings.siteName;
-  const postAuthors = posts.map((post) => getPostAuthor(post));
-
-  const items = posts.map((post, idx) => {
+  const items = posts.map((post) => {
     const url = `${SITE_URL}${postPath(post.slug, post.published_at)}`;
-    const pubDate = post.published_at
-      ? new Date(post.published_at * 1000).toUTCString()
-      : new Date(post.created_at * 1000).toUTCString();
+    const pubDate = new Date((post.published_at || post.created_at) * 1000).toUTCString();
     const html = post.content_html || renderMarkdown(post.content);
     const cover = post.featured_image
       ? `<p><img src="${escapeXml(new URL(post.featured_image, SITE_URL).href)}" alt="${escapeXml(post.title)}" style="max-width:100%;height:auto" /></p>`
       : "";
-    const authorName = postAuthors[idx]?.name ?? defaultHumanName;
+    const authorName = getPostAuthor(post)?.name ?? defaultHumanName;
 
     return `    <item>
       <title><![CDATA[${post.title}]]></title>
@@ -58,7 +51,7 @@ async function buildFeed(): Promise<string> {
     ? `<managingEditor>${escapeXml(settings.authorEmail)} (${escapeXml(defaultHumanName)})</managingEditor>`
     : "";
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"
   xmlns:content="http://purl.org/rss/1.0/modules/content/"
   xmlns:dc="http://purl.org/dc/elements/1.1/"
@@ -75,6 +68,4 @@ async function buildFeed(): Promise<string> {
 ${items.join("\n")}
   </channel>
 </rss>`;
-
-  return xml;
 }

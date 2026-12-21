@@ -5,16 +5,11 @@ import { auth } from "@/lib/auth";
 import { isE2EMode } from "@/lib/auth-utils";
 import { AdminShell } from "@/components/admin/shell";
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
-
-  if (!session?.user && !isE2EMode()) {
-    redirect("/login");
-  }
+  if (!session?.user && !isE2EMode()) redirect("/login");
 
   return (
     <BasaltThemeProvider defaultTheme="system">

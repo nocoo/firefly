@@ -1,82 +1,38 @@
-import type { NextRequest } from "next/server";
-import { getDb, DbError } from "@/lib/db";
-import { jsonResponse, errorResponse } from "@/lib/api";
-import { maskApiKey, validateBackyConfig } from "@/models/backup";
-import type { BackyConfig } from "@/models/backup";
+import { getDb } from "@/lib/db";
+import { jsonResponse, errorResponse, withApi, parseJsonBody } from "@/lib/api";
+import { maskApiKey, validateBackyConfig, type BackyConfig } from "@/models/backup";
 import { getBackyConfig, saveBackyConfig, clearBackyConfig } from "@/data/backup";
 
-function handleError(error: unknown) {
-  if (error instanceof DbError) {
-    return errorResponse(error.message, error.status ?? 500);
-  }
-  console.error("Backup API error:", error);
-  return errorResponse("Internal server error", 500);
-}
+const opts = { logLabel: "Backup API error", fallbackMessage: "Internal server error" };
 
-// GET /api/backup — get push configuration (URL + masked key)
-export async function GET() {
-  try {
-    const db = getDb();
-    const config = await getBackyConfig(db);
+export const GET = withApi(async () => {
+  const config = await getBackyConfig(getDb());
+  return config
+    ? jsonResponse({
+        configured: true,
+        webhookUrl: config.webhookUrl,
+        apiKey: maskApiKey(config.apiKey),
+      })
+    : jsonResponse({ configured: false });
+}, opts);
 
-    if (!config) {
-      return jsonResponse({ configured: false });
-    }
+export const PUT = withApi(async (request) => {
+  const parsed = await parseJsonBody<Partial<BackyConfig>>(request);
+  if (!parsed.ok) return parsed.response;
 
-    return jsonResponse({
-      configured: true,
-      webhookUrl: config.webhookUrl,
-      apiKey: maskApiKey(config.apiKey),
-    });
-  } catch (error) {
-    return handleError(error);
-  }
-}
+  const db = getDb();
+  const existing = await getBackyConfig(db);
+  const validation = validateBackyConfig(parsed.data, !existing);
+  if (!validation.valid) return errorResponse(validation.error);
 
-// PUT /api/backup — save push configuration
-export async function PUT(request: NextRequest) {
-  try {
-    let body: Partial<BackyConfig>;
-    try {
-      body = (await request.json()) as Partial<BackyConfig>;
-    } catch {
-      return errorResponse("Invalid JSON body");
-    }
+  const apiKey = parsed.data.apiKey?.trim() ? parsed.data.apiKey : existing?.apiKey;
+  if (!apiKey) return errorResponse("API Key is required");
 
-    const db = getDb();
-    const existing = await getBackyConfig(db);
-    const isUpdate = !!existing;
+  await saveBackyConfig(db, { webhookUrl: parsed.data.webhookUrl as string, apiKey });
+  return jsonResponse({ saved: true });
+}, opts);
 
-    // When updating, apiKey can be omitted to keep the existing one
-    const validation = validateBackyConfig(body, !isUpdate);
-    if (!validation.valid) {
-      return errorResponse(validation.error);
-    }
-
-    const apiKey = body.apiKey?.trim() ? (body.apiKey as string) : existing?.apiKey;
-
-    if (!apiKey) {
-      return errorResponse("API Key is required");
-    }
-
-    await saveBackyConfig(db, {
-      webhookUrl: body.webhookUrl as string,
-      apiKey,
-    });
-
-    return jsonResponse({ saved: true });
-  } catch (error) {
-    return handleError(error);
-  }
-}
-
-// DELETE /api/backup — clear push configuration
-export async function DELETE() {
-  try {
-    const db = getDb();
-    await clearBackyConfig(db);
-    return jsonResponse({ cleared: true });
-  } catch (error) {
-    return handleError(error);
-  }
-}
+export const DELETE = withApi(async () => {
+  await clearBackyConfig(getDb());
+  return jsonResponse({ cleared: true });
+}, opts);

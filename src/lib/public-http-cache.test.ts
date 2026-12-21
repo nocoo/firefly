@@ -1,36 +1,43 @@
 import { describe, expect, it } from "bun:test";
 import {
-  PUBLIC_CONTENT_CACHE_CONTROL,
   cacheControlForPublicApiGet,
   hasAuthSessionCookie,
+  PUBLIC_CONTENT_CACHE_CONTROL,
   shouldCachePublicHtmlRequest,
 } from "./public-http-cache";
 
 describe("public-http-cache", () => {
-  it("detects auth session cookies", () => {
-    expect(hasAuthSessionCookie(null)).toBe(false);
-    expect(hasAuthSessionCookie("theme=dark")).toBe(false);
-    expect(hasAuthSessionCookie("__Secure-authjs.session-token=abc; theme=dark")).toBe(true);
+  it.each([
+    [null, false],
+    ["theme=dark", false],
+    ["__Secure-authjs.session-token=abc; theme=dark", true],
+  ])("hasAuthSessionCookie(%j) -> %s", (cookie, expected) => {
+    expect(hasAuthSessionCookie(cookie)).toBe(expected);
   });
 
-  it("allows anonymous public HTML", () => {
-    expect(shouldCachePublicHtmlRequest("/", "GET", null)).toBe(true);
-    expect(shouldCachePublicHtmlRequest("/2024/01/example", "GET", null)).toBe(true);
-    expect(shouldCachePublicHtmlRequest("/category/reading", "GET", null)).toBe(true);
+  it.each([
+    ["/", "GET", null, true],
+    ["/2024/01/example", "GET", null, true],
+    ["/admin", "GET", null, false],
+    ["/login", "GET", null, false],
+    ["/preview/1", "GET", null, false],
+    ["/_next/static/a", "GET", null, false],
+    ["/", "GET", "authjs.session-token=x", false],
+    ["/", "POST", null, false],
+    ["/api/posts", "GET", null, false],
+    ["/favicon.ico", "GET", null, false],
+  ])("shouldCachePublicHtmlRequest(%s, %s, %j) -> %s", (path, method, cookie, expected) => {
+    expect(shouldCachePublicHtmlRequest(path, method, cookie)).toBe(expected);
   });
 
-  it("skips admin, login, preview and authenticated HTML", () => {
-    expect(shouldCachePublicHtmlRequest("/admin", "GET", null)).toBe(false);
-    expect(shouldCachePublicHtmlRequest("/login", "GET", null)).toBe(false);
-    expect(shouldCachePublicHtmlRequest("/", "GET", "authjs.session-token=x")).toBe(false);
-  });
-
-  it("classifies public API GET cache targets", () => {
-    expect(cacheControlForPublicApiGet("/api/live", "GET")).toBeNull();
-    expect(cacheControlForPublicApiGet("/api/admin/posts", "GET")).toBeNull();
-    expect(cacheControlForPublicApiGet("/api/posts/hello", "GET")).toBe(
-      PUBLIC_CONTENT_CACHE_CONTROL,
-    );
-    expect(cacheControlForPublicApiGet("/feed.xml", "GET")).toBe(PUBLIC_CONTENT_CACHE_CONTROL);
+  it.each([
+    ["/api/live", "GET", null],
+    ["/api/admin/posts", "GET", null],
+    ["/api/posts/hello", "GET", PUBLIC_CONTENT_CACHE_CONTROL],
+    ["/api/posts", "GET", PUBLIC_CONTENT_CACHE_CONTROL],
+    ["/feed.xml", "GET", PUBLIC_CONTENT_CACHE_CONTROL],
+    ["/api/posts", "POST", null],
+  ])("cacheControlForPublicApiGet(%s, %s)", (path, method, expected) => {
+    expect(cacheControlForPublicApiGet(path, method)).toBe(expected);
   });
 });

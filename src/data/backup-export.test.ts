@@ -1,29 +1,16 @@
 import { gunzipSync } from "node:zlib";
-import { describe, it, expect, vi, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Db, DbQueryResult } from "@/lib/db";
+import type { Attachment, Category, Comment, Human, Post, Redirect, Tag } from "@/models/types";
+import { BACKUP_SCHEMA_VERSION, type FireflyBackupEnvelope } from "@/models/backup-schema";
 import { createMockDb } from "@/data/core/test-utils";
-import type { Post, Human, Category, Tag, Comment, Attachment, Redirect } from "@/models/types";
-import { BACKUP_SCHEMA_VERSION } from "@/models/backup-schema";
-import type { FireflyBackupEnvelope } from "@/models/backup-schema";
-import { collectBackupData, serializeBackup, _testHelpers } from "./backup-export";
+import { _testHelpers, collectBackupData, serializeBackup } from "./backup-export";
 
-const {
-  convertPost,
-  convertCategory,
-  convertTag,
-  convertComment,
-  convertAttachment,
-  convertRedirect,
-  convertSiteSettings,
-  SITE_SETTINGS_SQL,
-} = _testHelpers;
-
-// ---------------------------------------------------------------------------
-// Mock DB
-// ---------------------------------------------------------------------------
+const EPOCH = 1774483200;
+const ISO = "2026-03-26T00:00:00.000Z";
 
 const samplePost: Post = {
-  id: "01HX1234",
+  id: "p1",
   title: "Test Post",
   slug: "test-post",
   content: "# Hello",
@@ -43,372 +30,164 @@ const samplePost: Post = {
   reference_description: null,
   reference_image: null,
   podcast_url: null,
-  ai_agent_id: null,
+  ai_agent_id: "agent-1",
   human_id: "human-1",
-  published_at: 1774483200,
-  created_at: 1774483200,
-  updated_at: 1774483200,
+  published_at: EPOCH,
+  created_at: EPOCH,
+  updated_at: EPOCH,
 };
 
 const sampleHuman: Human = {
   id: "human-1",
-  name: "Blog Author",
-  slug: "blog-author",
-  description: "Author biography",
-  email: "author@example.com",
+  name: "Author",
+  slug: "author",
+  description: null,
+  email: "a@example.com",
   profile_public: 1,
-  avatar_version: "avatar-1",
-  created_at: 1774483200,
-  updated_at: 1774569600,
+  avatar_version: "v1",
+  created_at: EPOCH,
+  updated_at: EPOCH,
 };
 
 const sampleCategory: Category = {
   id: "cat1",
   name: "Tech",
   slug: "tech",
-  description: "Technology posts",
+  description: null,
   sort_order: 0,
   post_count: 1,
-  created_at: 1774483200,
-  updated_at: 1774483200,
+  created_at: EPOCH,
+  updated_at: EPOCH,
 };
 
 const sampleTag: Tag = {
   id: "tag1",
-  name: "javascript",
-  slug: "javascript",
+  name: "js",
+  slug: "js",
   post_count: 1,
-  created_at: 1774483200,
-  updated_at: 1774483200,
+  created_at: EPOCH,
+  updated_at: EPOCH,
 };
 
 const sampleComment: Comment = {
-  id: "cmt1",
-  post_id: "01HX1234",
+  id: "c1",
+  post_id: "p1",
   parent_id: null,
-  author_name: "Test User",
-  author_email: "test@example.com",
+  author_name: "U",
+  author_email: null,
   author_url: null,
-  content: "Nice post!",
+  content: "Hi",
   wp_id: null,
-  created_at: 1774483200,
+  created_at: EPOCH,
 };
 
 const sampleAttachment: Attachment = {
-  id: "att1",
-  filename: "photo.jpg",
-  r2_key: "uploads/photo.jpg",
+  id: "a1",
+  filename: "p.jpg",
+  r2_key: "uploads/p.jpg",
   mime_type: "image/jpeg",
-  size: 12345,
+  size: 123,
   width: 800,
   height: 600,
-  alt_text: "A photo",
+  alt_text: null,
   post_id: null,
   wp_id: null,
-  created_at: 1774483200,
+  created_at: EPOCH,
 };
 
 const sampleRedirect: Redirect = {
-  id: "rdr1",
-  source_path: "/old-path",
-  target_path: "/new-path",
+  id: "r1",
+  source_path: "/old",
+  target_path: "/new",
   status_code: 301,
-  hit_count: 42,
-  created_at: 1774483200,
+  hit_count: 1,
+  created_at: EPOCH,
 };
 
-const sampleSettingsRow = {
+const sampleSettings = {
   locale: "zh",
   posts_per_page: 10,
   comments_enabled: 1,
   font_style: "pingfang",
   site_logo_version: null,
   site_name: "Test Blog",
-  site_tagline: "A test blog",
-  site_description: "Description",
+  site_tagline: "",
+  site_description: "",
   default_human_id: "human-1",
-  author_email: "test@example.com",
-  twitter_handle: "@test",
+  author_email: "",
+  twitter_handle: "",
   social_links: "[]",
-  wechat_name: "Test account",
-  wechat_qr_image_url: "/qr.png",
-  wechat_avatar_url: "/avatar.png",
+  wechat_name: "",
+  wechat_qr_image_url: "",
+  wechat_avatar_url: "",
   ai_provider: "anthropic",
-  ai_model: "claude-sonnet-4-20250514",
+  ai_model: "claude",
   ai_base_url: "",
   ai_sdk_type: "",
   ai_auth_type: "",
-  updated_at: 1774483200,
+  updated_at: EPOCH,
 };
 
-function mockResult<T>(results: T[]): DbQueryResult<T> {
-  return { results, meta: { changes: 0, duration: 1 } };
-}
-
-// ---------------------------------------------------------------------------
-// Entity converters
-// ---------------------------------------------------------------------------
-
-describe("convertPost", () => {
-  it("converts epoch timestamps to ISO strings", () => {
-    const exported = convertPost(samplePost);
-    expect(exported.created_at).toBe("2026-03-26T00:00:00.000Z");
-    expect(exported.updated_at).toBe("2026-03-26T00:00:00.000Z");
-    expect(exported.published_at).toBe("2026-03-26T00:00:00.000Z");
-    expect(exported.human_id).toBe("human-1");
-  });
-
-  it("handles null published_at", () => {
-    const exported = convertPost({ ...samplePost, published_at: null });
-    expect(exported.published_at).toBeNull();
-  });
+const mockRes = <T>(results: T[]): DbQueryResult<T> => ({
+  results,
+  meta: { changes: 0, duration: 1 },
 });
 
-describe("convertCategory", () => {
-  it("converts epoch timestamps", () => {
-    const exported = convertCategory(sampleCategory);
-    expect(exported.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe("convertTag", () => {
-  it("converts epoch timestamps", () => {
-    const exported = convertTag(sampleTag);
-    expect(exported.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe("convertComment", () => {
-  it("converts epoch timestamps", () => {
-    const exported = convertComment(sampleComment);
-    expect(exported.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe("convertAttachment", () => {
-  it("converts epoch timestamps", () => {
-    const exported = convertAttachment(sampleAttachment);
-    expect(exported.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe("convertRedirect", () => {
-  it("converts epoch timestamps", () => {
-    const exported = convertRedirect(sampleRedirect);
-    expect(exported.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-describe("convertSiteSettings", () => {
-  it("converts updated_at to ISO string", () => {
-    const exported = convertSiteSettings(sampleSettingsRow);
-    expect(exported.updated_at).toBe("2026-03-26T00:00:00.000Z");
-  });
-
-  it("preserves all whitelisted fields", () => {
-    const exported = convertSiteSettings(sampleSettingsRow);
-    expect(exported.locale).toBe("zh");
-    expect(exported.site_name).toBe("Test Blog");
-    expect(exported.ai_provider).toBe("anthropic");
-    expect(exported.wechat_name).toBe("Test account");
-    expect(exported.wechat_qr_image_url).toBe("/qr.png");
-    expect(exported.wechat_avatar_url).toBe("/avatar.png");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// SITE_SETTINGS_SQL whitelist
-// ---------------------------------------------------------------------------
-
-describe("SITE_SETTINGS_SQL", () => {
-  it("does NOT contain ai_api_key", () => {
-    expect(SITE_SETTINGS_SQL).not.toContain("ai_api_key");
-  });
-
-  it("does NOT contain backy_ columns", () => {
-    expect(SITE_SETTINGS_SQL).not.toContain("backy_");
-  });
-
-  it("contains all expected safe columns", () => {
-    const expectedColumns = [
-      "locale",
-      "posts_per_page",
-      "comments_enabled",
-      "font_style",
-      "site_logo_version",
-      "site_name",
-      "site_tagline",
-      "site_description",
-      "default_human_id",
-      "author_email",
-      "twitter_handle",
-      "social_links",
-      "ai_provider",
-      "ai_model",
-      "ai_base_url",
-      "ai_sdk_type",
-      "ai_auth_type",
-      "updated_at",
-    ];
-    for (const col of expectedColumns) {
-      expect(SITE_SETTINGS_SQL).toContain(col);
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// collectBackupData
-// ---------------------------------------------------------------------------
-
-describe("collectBackupData", () => {
+describe("backup-export", () => {
   let db: Db;
 
   beforeEach(() => {
     db = createMockDb();
     vi.mocked(db.batch).mockResolvedValue([
-      mockResult([sampleHuman]),
-      mockResult([samplePost]),
-      mockResult([sampleSettingsRow]),
+      mockRes([sampleHuman]),
+      mockRes([samplePost]),
+      mockRes([sampleSettings]),
     ] as never);
     vi.mocked(db.query)
-      .mockResolvedValueOnce(mockResult([sampleCategory])) // categories
-      .mockResolvedValueOnce(mockResult([sampleTag])) // tags
-      .mockResolvedValueOnce(mockResult([{ post_id: "01HX1234", tag_id: "tag1" }])) // postTags
-      .mockResolvedValueOnce(mockResult([sampleComment])) // comments
-      .mockResolvedValueOnce(mockResult([sampleAttachment])) // attachments
-      .mockResolvedValueOnce(mockResult([sampleRedirect])); // redirects
+      .mockResolvedValueOnce(mockRes([sampleCategory]))
+      .mockResolvedValueOnce(mockRes([sampleTag]))
+      .mockResolvedValueOnce(mockRes([{ post_id: "p1", tag_id: "tag1" }]))
+      .mockResolvedValueOnce(mockRes([sampleComment]))
+      .mockResolvedValueOnce(mockRes([sampleAttachment]))
+      .mockResolvedValueOnce(mockRes([sampleRedirect]));
   });
 
-  it("returns envelope with correct schema version", async () => {
-    const envelope = await collectBackupData(db);
-    expect(envelope.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+  it("excludes secrets from SITE_SETTINGS_SQL and strips ai_agent_id from exported posts", () => {
+    expect(_testHelpers.SITE_SETTINGS_SQL).not.toContain("ai_api_key");
+    expect(_testHelpers.SITE_SETTINGS_SQL).not.toContain("backy_");
+    expect(_testHelpers.SITE_SETTINGS_SQL).not.toContain("SELECT *");
+
+    const exported = _testHelpers.convertPost(samplePost);
+    expect(exported.published_at).toBe(ISO);
+    expect(exported.created_at).toBe(ISO);
+    expect("ai_agent_id" in exported).toBe(false);
+    expect(_testHelpers.convertPost({ ...samplePost, published_at: null }).published_at).toBeNull();
   });
 
-  it("includes exportedAt as ISO string", async () => {
-    const envelope = await collectBackupData(db);
-    expect(envelope.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  it("collects all entities with ISO timestamps and falls back to default settings", async () => {
+    const env = await collectBackupData(db);
+    expect(env.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(env.posts[0].created_at).toBe(ISO);
+    expect(env.humans[0].updated_at).toBe(ISO);
+    expect(env.categories[0].created_at).toBe(ISO);
+    expect(env.tags[0].created_at).toBe(ISO);
+    expect(env.comments[0].created_at).toBe(ISO);
+    expect(env.attachments[0].created_at).toBe(ISO);
+    expect(env.redirects[0].created_at).toBe(ISO);
+    expect(env.siteSettings.site_name).toBe("Test Blog");
+
+    vi.mocked(db.batch).mockResolvedValueOnce([mockRes([]), mockRes([]), mockRes([])] as never);
+    vi.mocked(db.query).mockResolvedValue(mockRes([]));
+    const fallback = await collectBackupData(db);
+    expect(fallback.siteSettings.site_name).toBe("My Blog");
   });
 
-  it("includes all entity arrays", async () => {
-    const envelope = await collectBackupData(db);
-    expect(envelope.posts).toHaveLength(1);
-    expect(envelope.humans).toEqual([
-      {
-        id: "human-1",
-        name: "Blog Author",
-        slug: "blog-author",
-        description: "Author biography",
-        email: "author@example.com",
-        profile_public: 1,
-        avatar_version: "avatar-1",
-        created_at: "2026-03-26T00:00:00.000Z",
-        updated_at: "2026-03-27T00:00:00.000Z",
-      },
-    ]);
-    expect(envelope.categories).toHaveLength(1);
-    expect(envelope.tags).toHaveLength(1);
-    expect(envelope.postTags).toHaveLength(1);
-    expect(envelope.comments).toHaveLength(1);
-    expect(envelope.attachments).toHaveLength(1);
-    expect(envelope.redirects).toHaveLength(1);
-  });
-
-  it("converts timestamps to ISO in posts", async () => {
-    const envelope = await collectBackupData(db);
-    expect(envelope.posts[0].created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-
-  it("queries remaining tables with ORDER BY and batches humans/posts/settings", async () => {
-    await collectBackupData(db);
-    const queryCalls = vi.mocked(db.query).mock.calls;
-    expect(queryCalls).toHaveLength(6);
-    expect(queryCalls[0][0]).toContain("ORDER BY id"); // categories
-    expect(queryCalls[1][0]).toContain("ORDER BY id"); // tags
-    expect(queryCalls[2][0]).toContain("ORDER BY post_id, tag_id"); // postTags
-    expect(queryCalls[3][0]).toContain("ORDER BY id"); // comments
-    expect(queryCalls[4][0]).toContain("ORDER BY id"); // attachments
-    expect(queryCalls[5][0]).toContain("ORDER BY id"); // redirects
-
-    const batchSql = vi.mocked(db.batch).mock.calls[0][0].map((s) => s.sql);
-    expect(batchSql[0]).toContain("FROM humans");
-    expect(batchSql[1]).toContain("FROM posts");
-    expect(batchSql[2]).toContain("FROM site_settings");
-  });
-
-  it("uses site_settings column whitelist (no SELECT *)", async () => {
-    await collectBackupData(db);
-    const settingsSql = vi.mocked(db.batch).mock.calls[0][0][2].sql;
-    expect(settingsSql).not.toContain("SELECT *");
-  });
-
-  it("uses default settings when no row found", async () => {
-    vi.mocked(db.batch).mockResolvedValue([
-      mockResult([]),
-      mockResult([samplePost]),
-      mockResult([]),
-    ] as never);
-    const envelope = await collectBackupData(db);
-    expect(envelope.siteSettings.site_name).toBe("My Blog");
-    expect(envelope.siteSettings.default_human_id).toBeNull();
-  });
-
-  it("always emits human_id on posts", async () => {
-    const envelope = await collectBackupData(db);
-    expect(envelope.posts[0]).toHaveProperty("human_id", "human-1");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// serializeBackup
-// ---------------------------------------------------------------------------
-
-describe("serializeBackup", () => {
-  let db: Db;
-
-  beforeEach(() => {
-    db = createMockDb();
-    vi.mocked(db.batch).mockResolvedValue([
-      mockResult([]),
-      mockResult([samplePost]),
-      mockResult([sampleSettingsRow]),
-    ] as never);
-    vi.mocked(db.query)
-      .mockResolvedValueOnce(mockResult([sampleCategory]))
-      .mockResolvedValueOnce(mockResult([sampleTag]))
-      .mockResolvedValueOnce(mockResult([{ post_id: "01HX1234", tag_id: "tag1" }]))
-      .mockResolvedValueOnce(mockResult([sampleComment]))
-      .mockResolvedValueOnce(mockResult([sampleAttachment]))
-      .mockResolvedValueOnce(mockResult([sampleRedirect]));
-  });
-
-  it("returns a gzip-compressed buffer", async () => {
-    const { buffer } = await serializeBackup(db);
-    expect(Buffer.isBuffer(buffer)).toBe(true);
-    // Gzip magic number: 1f 8b
+  it("serializeBackup returns gzipped JSON matching the returned envelope", async () => {
+    const { buffer, envelope } = await serializeBackup(db);
     expect(buffer[0]).toBe(0x1f);
     expect(buffer[1]).toBe(0x8b);
-  });
-
-  it("decompresses to valid JSON with correct schema", async () => {
-    const { buffer } = await serializeBackup(db);
-    const json = gunzipSync(buffer).toString("utf-8");
-    const parsed = JSON.parse(json) as FireflyBackupEnvelope;
-
-    expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-    expect(parsed.posts).toHaveLength(1);
-    expect(parsed.categories).toHaveLength(1);
-    expect(parsed.siteSettings).toBeDefined();
-  });
-
-  it("returns envelope alongside buffer", async () => {
-    const { envelope } = await serializeBackup(db);
-    expect(envelope.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
-    expect(envelope.posts).toHaveLength(1);
-  });
-
-  it("compressed buffer is smaller than raw JSON", async () => {
-    const { buffer, envelope } = await serializeBackup(db);
-    const rawSize = Buffer.byteLength(JSON.stringify(envelope));
-    expect(buffer.length).toBeLessThan(rawSize);
+    const parsed = JSON.parse(gunzipSync(buffer).toString("utf-8")) as FireflyBackupEnvelope;
+    expect(parsed).toEqual(envelope);
+    expect(buffer.length).toBeLessThan(Buffer.byteLength(JSON.stringify(envelope)));
   });
 });

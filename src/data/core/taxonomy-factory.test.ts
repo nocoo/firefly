@@ -1,11 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Db } from "@/lib/db";
 import { createMockDb } from "@/data/core/test-utils";
 import { createTaxonomyEntity } from "./taxonomy-factory";
-
-// ---------------------------------------------------------------------------
-// Test entity type & config
-// ---------------------------------------------------------------------------
 
 interface Widget {
   id: string;
@@ -14,334 +10,114 @@ interface Widget {
   created_at: number;
   updated_at: number;
 }
-
 interface CreateWidgetInput {
   name: string;
   slug: string;
 }
-
 interface UpdateWidgetInput {
   name?: string;
   slug?: string;
 }
 
+const sample: Widget = { id: "w-1", name: "Gear", slug: "gear", created_at: 100, updated_at: 100 };
+const listRes = { results: [sample], meta: { changes: 0, duration: 1 } };
+
 function makeEntity() {
   return createTaxonomyEntity<Widget, CreateWidgetInput, UpdateWidgetInput>({
     table: "widgets",
     entityName: "Widget",
-    fields: {
-      name: { column: "name" },
-      slug: { column: "slug" },
-    },
+    fields: { name: "name", slug: "slug" },
     orderBy: "name ASC",
-    cacheTtl: 5 * 60 * 1000,
+    cacheTtl: 60_000,
     insertColumns: ["id", "name", "slug", "created_at", "updated_at"],
-    buildInsertParams: (id: string, input: CreateWidgetInput, now: number) => [
-      id,
-      input.name,
-      input.slug,
-      now,
-      now,
-    ],
+    buildInsertParams: (id, input, now) => [id, input.name, input.slug, now, now],
   });
 }
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-const now = Math.floor(Date.now() / 1000);
-const sampleWidget: Widget = {
-  id: "w-1",
-  name: "Gear",
-  slug: "gear",
-  created_at: now,
-  updated_at: now,
-};
-
-// ---------------------------------------------------------------------------
-// list
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — list", () => {
+describe("createTaxonomyEntity", () => {
   let db: Db;
   let entity: ReturnType<typeof makeEntity>;
 
   beforeEach(() => {
     db = createMockDb();
-    entity = makeEntity(); // fresh cache per test
+    entity = makeEntity();
   });
 
-  it("selects with correct ORDER BY", async () => {
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
-    const result = await entity.list(db);
-
-    const [sql] = vi.mocked(db.query).mock.calls[0];
-    expect(sql).toContain("SELECT * FROM widgets");
-    expect(sql).toContain("ORDER BY name ASC");
-    expect(result).toEqual([sampleWidget]);
-  });
-
-  it("returns cached results on second call", async () => {
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
+  it("lists with ORDER BY, caches, bypasses when useCache=false, and invalidates", async () => {
+    vi.mocked(db.query).mockResolvedValue(listRes);
+    expect(await entity.list(db)).toEqual([sample]);
+    expect(vi.mocked(db.query).mock.calls[0][0]).toBe("SELECT * FROM widgets ORDER BY name ASC");
     await entity.list(db);
-    await entity.list(db);
-
     expect(db.query).toHaveBeenCalledOnce();
-  });
-
-  it("re-fetches after invalidateCache", async () => {
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
-    await entity.list(db);
+    await entity.list(db, false);
+    expect(db.query).toHaveBeenCalledTimes(2);
     entity.invalidateCache();
     await entity.list(db);
-
-    expect(db.query).toHaveBeenCalledTimes(2);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getBySlug
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — getBySlug", () => {
-  let db: Db;
-  let entity: ReturnType<typeof makeEntity>;
-
-  beforeEach(() => {
-    db = createMockDb();
-    entity = makeEntity();
+    expect(db.query).toHaveBeenCalledTimes(3);
   });
 
-  it("queries with correct WHERE clause", async () => {
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
+  it.each([["getBySlug", "slug", "gear"] as const, ["getById", "id", "w-1"] as const])(
+    "%s queries by %s and returns null when absent",
+    async (method, col, arg) => {
+      vi.mocked(db.firstOrNull).mockResolvedValueOnce(sample).mockResolvedValueOnce(null);
+      expect(await entity[method](db, arg)).toEqual(sample);
+      expect(db.firstOrNull).toHaveBeenCalledWith(`SELECT * FROM widgets WHERE ${col} = ?`, [arg]);
+      expect(await entity[method](db, "missing")).toBeNull();
+    },
+  );
 
-    const result = await entity.getBySlug(db, "gear");
-
-    const [sql, params] = vi.mocked(db.firstOrNull).mock.calls[0];
-    expect(sql).toContain("SELECT * FROM widgets WHERE slug = ?");
-    expect(params).toEqual(["gear"]);
-    expect(result).toEqual(sampleWidget);
-  });
-
-  it("returns null when not found", async () => {
-    vi.mocked(db.firstOrNull).mockResolvedValue(null);
-    expect(await entity.getBySlug(db, "nope")).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getById
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — getById", () => {
-  let db: Db;
-  let entity: ReturnType<typeof makeEntity>;
-
-  beforeEach(() => {
-    db = createMockDb();
-    entity = makeEntity();
-  });
-
-  it("queries with correct WHERE clause", async () => {
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
-
-    const result = await entity.getById(db, "w-1");
-
-    const [sql, params] = vi.mocked(db.firstOrNull).mock.calls[0];
-    expect(sql).toContain("SELECT * FROM widgets WHERE id = ?");
-    expect(params).toEqual(["w-1"]);
-    expect(result).toEqual(sampleWidget);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// create
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — create", () => {
-  let db: Db;
-  let entity: ReturnType<typeof makeEntity>;
-
-  beforeEach(() => {
-    db = createMockDb();
-    entity = makeEntity();
-  });
-
-  it("inserts with correct columns and params", async () => {
+  it("creates, invalidates cache, and throws if post-insert fetch returns null", async () => {
+    vi.mocked(db.query).mockResolvedValue(listRes);
     vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
+    vi.mocked(db.firstOrNull).mockResolvedValueOnce(sample).mockResolvedValueOnce(null);
 
-    const result = await entity.create(db, { name: "Gear", slug: "gear" });
-
-    expect(db.execute).toHaveBeenCalledOnce();
+    await entity.list(db);
+    expect(await entity.create(db, { name: "Gear", slug: "gear" })).toEqual(sample);
     const [sql, params] = vi.mocked(db.execute).mock.calls[0];
-    expect(sql).toContain("INSERT INTO widgets");
-    expect(sql).toContain("id, name, slug, created_at, updated_at");
-    expect(params![1]).toBe("Gear");
-    expect(params![2]).toBe("gear");
-    expect(typeof params![0]).toBe("string"); // ULID
-    expect(typeof params![3]).toBe("number"); // created_at
-    expect(typeof params![4]).toBe("number"); // updated_at
-    expect(result).toEqual(sampleWidget);
-  });
-
-  it("invalidates cache after creation", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
+    expect(sql).toBe(
+      "INSERT INTO widgets (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    );
+    expect(params?.slice(1, 3)).toEqual(["Gear", "gear"]);
     await entity.list(db);
-    await entity.create(db, { name: "Gear", slug: "gear" });
-    await entity.list(db);
-
     expect(db.query).toHaveBeenCalledTimes(2);
-  });
-
-  it("throws when getById returns null after insert", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.firstOrNull).mockResolvedValue(null);
 
     await expect(entity.create(db, { name: "X", slug: "x" })).rejects.toThrow(
       /Failed to retrieve Widget .+ after creation/,
     );
   });
-});
 
-// ---------------------------------------------------------------------------
-// update
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — update", () => {
-  let db: Db;
-  let entity: ReturnType<typeof makeEntity>;
-
-  beforeEach(() => {
-    db = createMockDb();
-    entity = makeEntity();
-  });
-
-  it("builds SET clause and appends updated_at", async () => {
+  it("updates mapped fields, invalidates cache, and short-circuits on no-op", async () => {
+    vi.mocked(db.query).mockResolvedValue(listRes);
     vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.firstOrNull).mockResolvedValue({ ...sampleWidget, name: "Cog" });
+    vi.mocked(db.firstOrNull).mockResolvedValue({ ...sample, name: "Cog" });
 
-    const result = await entity.update(db, "w-1", { name: "Cog" });
-
+    await entity.list(db);
+    expect((await entity.update(db, "w-1", { name: "Cog" }))?.name).toBe("Cog");
     const [sql, params] = vi.mocked(db.execute).mock.calls[0];
-    expect(sql).toContain("UPDATE widgets SET");
-    expect(sql).toContain("name = ?");
-    expect(sql).toContain("updated_at = ?");
-    expect(sql).toContain("WHERE id = ?");
-    expect(params).toContain("Cog");
-    expect(params![params!.length - 1]).toBe("w-1"); // last param = id
-    expect(result?.name).toBe("Cog");
-  });
-
-  it("returns existing row without executing when input is empty", async () => {
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
-
-    const result = await entity.update(db, "w-1", {});
-
-    expect(db.execute).not.toHaveBeenCalled();
-    expect(result).toEqual(sampleWidget);
-  });
-
-  it("returns existing row without executing when no mapped fields are provided", async () => {
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
-
-    const result = await entity.update(db, "w-1", {
-      extraField: "ignored",
-    } as unknown as UpdateWidgetInput);
-
-    expect(db.execute).not.toHaveBeenCalled();
-    expect(result).toEqual(sampleWidget);
-  });
-
-  it("invalidates cache after update", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.firstOrNull).mockResolvedValue(sampleWidget);
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
+    expect(sql).toBe("UPDATE widgets SET name = ?, updated_at = ? WHERE id = ?");
+    expect(params?.[0]).toBe("Cog");
+    expect(params?.[2]).toBe("w-1");
     await entity.list(db);
-    await entity.update(db, "w-1", { name: "Updated" });
-    await entity.list(db);
-
     expect(db.query).toHaveBeenCalledTimes(2);
-  });
-});
 
-// ---------------------------------------------------------------------------
-// delete
-// ---------------------------------------------------------------------------
-
-describe("taxonomy factory — delete", () => {
-  let db: Db;
-  let entity: ReturnType<typeof makeEntity>;
-
-  beforeEach(() => {
-    db = createMockDb();
-    entity = makeEntity();
+    vi.mocked(db.execute).mockClear();
+    expect(await entity.update(db, "w-1", {})).toEqual({ ...sample, name: "Cog" });
+    expect(
+      await entity.update(db, "w-1", { extra: "ignored" } as unknown as UpdateWidgetInput),
+    ).toEqual({ ...sample, name: "Cog" });
+    expect(db.execute).not.toHaveBeenCalled();
   });
 
-  it("deletes with correct table and returns true", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-
-    const result = await entity.delete(db, "w-1");
-
-    const [sql, params] = vi.mocked(db.execute).mock.calls[0];
-    expect(sql).toContain("DELETE FROM widgets WHERE id = ?");
-    expect(params).toEqual(["w-1"]);
-    expect(result).toBe(true);
-  });
-
-  it("returns false when row not found", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 0, duration: 1 });
-    expect(await entity.delete(db, "nope")).toBe(false);
-  });
-
-  it("invalidates cache after deletion", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 1, duration: 1 });
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
+  it.each([
+    [1, true, 2],
+    [0, false, 1],
+  ])("delete with changes=%i returns %s and query count=%i", async (changes, expected, queries) => {
+    vi.mocked(db.query).mockResolvedValue(listRes);
+    vi.mocked(db.execute).mockResolvedValue({ changes, duration: 1 });
     await entity.list(db);
-    await entity.delete(db, "w-1");
+    expect(await entity.delete(db, "w-1")).toBe(expected);
+    expect(db.execute).toHaveBeenCalledWith("DELETE FROM widgets WHERE id = ?", ["w-1"]);
     await entity.list(db);
-
-    expect(db.query).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not invalidate cache when row not found", async () => {
-    vi.mocked(db.execute).mockResolvedValue({ changes: 0, duration: 1 });
-    vi.mocked(db.query).mockResolvedValue({
-      results: [sampleWidget],
-      meta: { changes: 0, duration: 1 },
-    });
-
-    await entity.list(db);
-    await entity.delete(db, "nope");
-    await entity.list(db);
-
-    expect(db.query).toHaveBeenCalledOnce();
+    expect(db.query).toHaveBeenCalledTimes(queries);
   });
 });

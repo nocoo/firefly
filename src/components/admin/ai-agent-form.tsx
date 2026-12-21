@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "@nocoo/basalt/components/toast";
-import type { AiAgent, Category } from "@/models/types";
 import { Button } from "@nocoo/basalt/components/button";
-import { AdminPageHeader } from "./page-header";
+import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import {
   Select,
   SelectContent,
@@ -15,74 +14,47 @@ import {
   SelectValue,
 } from "@nocoo/basalt/components/select";
 import { Textarea } from "@nocoo/basalt/components/textarea";
+import { toast } from "@nocoo/basalt/components/toast";
 import { NewAgentModal } from "@/components/admin/ai-agents-manager";
-import { AgentAvatarUploader } from "./ai-agent-avatar-uploader";
+import { slugify } from "@/models/post";
+import type { AiAgent, Category } from "@/models/types";
+import { AvatarUploader } from "./avatar-uploader";
+import { AdminPageHeader } from "./page-header";
 
 const EMPTY_CATEGORY = "__empty__";
+const toAsciiSlug = (s: string) =>
+  slugify(s)
+    .replace(/[^a-z0-9-]/g, "")
+    .slice(0, 64);
 
-interface AiAgentFormProps {
+export function AiAgentForm({
+  agent,
+  categories,
+  initialAvatarUrl,
+}: {
   agent: AiAgent | null;
   categories: Category[];
   initialAvatarUrl: string | null;
-}
-
-interface NewAgentInfo {
-  agentName: string;
-  agentId: string;
-  prompt: string;
-}
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-}
-
-function buildSaveBody(args: {
-  isNew: boolean;
-  name: string;
-  slug: string;
-  description: string;
-  categoryId: string;
-}): Record<string, unknown> {
-  const { isNew, name, slug, description, categoryId } = args;
-  const base = {
-    name: name.trim(),
-    slug: slug.trim(),
-    description: description.trim() || null,
-  };
-  return isNew ? { ...base, categoryId } : base;
-}
-
-export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentFormProps) {
+}) {
   const router = useRouter();
   const isNew = !agent;
 
-  // Form state
   const [name, setName] = useState(agent?.name ?? "");
   const [slug, setSlug] = useState(agent?.slug ?? "");
   const [description, setDescription] = useState(agent?.description ?? "");
   const [categoryId, setCategoryId] = useState(agent?.category_id ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl);
-
-  // UI state
   const [saving, setSaving] = useState(false);
-  const [newAgent, setNewAgent] = useState<NewAgentInfo | null>(null);
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(!!agent);
+  const [newAgent, setNewAgent] = useState<{
+    agentName: string;
+    agentId: string;
+    prompt: string;
+  } | null>(null);
+  const [slugEdited, setSlugEdited] = useState(Boolean(agent));
 
-  // Auto-generate slug from name (only if not manually edited)
   useEffect(() => {
-    if (!slugManuallyEdited && !agent) {
-      setSlug(slugify(name));
-    }
-  }, [name, slugManuallyEdited, agent]);
-
-  const handleSlugChange = (value: string) => {
-    setSlugManuallyEdited(true);
-    setSlug(slugify(value));
-  };
+    if (!slugEdited && !agent) setSlug(toAsciiSlug(name));
+  }, [name, slugEdited, agent]);
 
   const handleSave = async () => {
     if (!name.trim()) return toast.danger("请输入名称");
@@ -91,35 +63,21 @@ export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentForm
 
     setSaving(true);
     try {
-      const body = buildSaveBody({
-        isNew,
-        name,
-        slug,
-        description,
-        categoryId,
-      });
-      const url = isNew ? "/api/admin/ai-agents" : `/api/admin/ai-agents/${agent.id}`;
-      const method = isNew ? "POST" : "PATCH";
-
-      const res = await fetch(url, {
-        method,
+      const base = {
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description.trim() || null,
+      };
+      const res = await fetch(isNew ? "/api/admin/ai-agents" : `/api/admin/ai-agents/${agent.id}`, {
+        method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(isNew ? { ...base, categoryId } : base),
       });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Failed to save");
-      }
-
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed to save");
 
       if (isNew) {
-        setNewAgent({
-          agentName: data.agent.name,
-          agentId: data.agent.id,
-          prompt: data.prompt,
-        });
+        setNewAgent({ agentName: data.agent.name, agentId: data.agent.id, prompt: data.prompt });
       } else {
         toast.success("代理保存成功");
         router.push("/admin/ai-agents");
@@ -130,12 +88,6 @@ export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentForm
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleAgentModalClose = () => {
-    setNewAgent(null);
-    router.push("/admin/ai-agents");
-    router.refresh();
   };
 
   return (
@@ -151,46 +103,38 @@ export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentForm
         backLabel="返回 AI 代理"
       />
 
-      <div className="rounded-lg bg-basalt-secondary p-6 ring-1 ring-basalt-border/80 shadow-basalt-card">
+      <LayerCard>
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Left column: Basic info */}
           <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-basalt-foreground">名称 *</label>
+            <Field label="名称 *">
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="如：科技写手"
-                className="mt-1"
               />
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-basalt-foreground">标识符 *</label>
+            </Field>
+            <Field label="标识符 *" hint="URL 友好的标识符（小写字母、数字、连字符）">
               <Input
                 value={slug}
-                onChange={(e) => handleSlugChange(e.target.value)}
+                onChange={(e) => {
+                  setSlugEdited(true);
+                  setSlug(toAsciiSlug(e.target.value));
+                }}
                 placeholder="如：tech-writer"
-                className="mt-1 font-mono text-sm"
+                className="font-mono text-sm"
               />
-              <p className="mt-1 text-xs text-basalt-muted-foreground">
-                URL 友好的标识符（小写字母、数字、连字符）
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="ai-agent-category"
-                className="text-sm font-medium text-basalt-foreground"
-              >
-                分类 *
-              </label>
+            </Field>
+            <Field
+              htmlFor="ai-agent-category"
+              label="分类 *"
+              hint={isNew ? "代理只能在此分类下创建文章" : "分类创建后无法更改"}
+            >
               <Select
-                value={categoryId === "" ? EMPTY_CATEGORY : categoryId}
+                value={categoryId || EMPTY_CATEGORY}
                 onValueChange={(next) => setCategoryId(next === EMPTY_CATEGORY ? "" : next)}
                 disabled={!isNew}
               >
-                <SelectTrigger id="ai-agent-category" className="mt-1">
+                <SelectTrigger id="ai-agent-category">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -202,44 +146,33 @@ export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentForm
                   ))}
                 </SelectContent>
               </Select>
-              <p className="mt-1 text-xs text-basalt-muted-foreground">
-                {isNew ? "代理只能在此分类下创建文章" : "分类创建后无法更改"}
-              </p>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-basalt-foreground">描述</label>
+            </Field>
+            <Field label="描述">
               <Textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="代理的可选描述"
                 rows={3}
-                className="mt-1"
               />
-            </div>
-
+            </Field>
             {!isNew && agent && (
-              <div>
-                <label className="text-sm font-medium text-basalt-foreground">Author ID</label>
-                <div className="mt-1 flex items-center gap-2 rounded-md border border-basalt-border bg-basalt-secondary px-3 py-2">
-                  <code className="flex-1 text-xs font-mono text-basalt-foreground select-all">
+              <Field label="Author ID" hint="通过 MCP 创建文章时，在 author_id 字段使用此 ID">
+                <div className="rounded-md border border-basalt-border bg-basalt-secondary px-3 py-2">
+                  <code className="select-all font-mono text-xs text-basalt-foreground">
                     {agent.id}
                   </code>
                 </div>
-                <p className="mt-1 text-xs text-basalt-muted-foreground">
-                  通过 MCP 创建文章时，在 author_id 字段使用此 ID
-                </p>
-              </div>
+              </Field>
             )}
           </div>
 
-          {/* Right column: Avatar (only for edit) */}
           {!isNew && agent && (
-            <AgentAvatarUploader
-              agentId={agent.id}
-              agentName={name}
+            <AvatarUploader
+              endpoint={`/api/admin/ai-agents/${agent.id}/avatar`}
+              name={name}
               avatarUrl={avatarUrl}
               onAvatarChange={setAvatarUrl}
+              hint="正方形图片，至少 256×256 像素"
             />
           )}
         </div>
@@ -252,14 +185,16 @@ export function AiAgentForm({ agent, categories, initialAvatarUrl }: AiAgentForm
             取消
           </Button>
         </div>
-      </div>
+      </LayerCard>
 
       {newAgent && (
         <NewAgentModal
-          agentName={newAgent.agentName}
-          agentId={newAgent.agentId}
-          prompt={newAgent.prompt}
-          onClose={handleAgentModalClose}
+          {...newAgent}
+          onClose={() => {
+            setNewAgent(null);
+            router.push("/admin/ai-agents");
+            router.refresh();
+          }}
         />
       )}
     </div>

@@ -1,10 +1,5 @@
-/* Admin preview surface mirroring blog palette */
-
-/*
- * Admin preview theme bridge — scoped blog palette inside admin panels.
- * Mirrors .blog-main padding/colors so the preview is pixel-identical
- * to the public blog. Has its own light/dark toggle via .blog-preview-dark.
- */
+/* Admin preview surface mirroring blog palette; WeChat base theme is injected
+   from @/lib/wechat/theme in markdown-preview.tsx. */
 .blog-preview-theme {
   background: var(--blog-bg);
   color: var(--blog-text);
@@ -13,8 +8,6 @@
   min-height: 100%;
 }
 
-/* Force light blog palette when preview is in light mode,
-   even if global page is dark (overrides .dark inherited vars) */
 .blog-preview-theme:not(.blog-preview-dark) {
   --blog-bg: #f5f4f3;
   --blog-surface: #fafaf9;
@@ -23,25 +16,8 @@
   --blog-separator: #dadde2;
   --blog-accent: oklch(48% 0.23 264);
   --blog-code-bg: #efeeec;
-  --tag-1-bg: #ede8e1;
-  --tag-1-fg: #6b5d4f;
-  --tag-2-bg: #e3ebe8;
-  --tag-2-fg: #4a655b;
-  --tag-3-bg: #e8e3ee;
-  --tag-3-fg: #5e4f6b;
-  --tag-4-bg: #e8ede3;
-  --tag-4-fg: #556b4a;
-  --tag-5-bg: #ede3e3;
-  --tag-5-fg: #6b4f4f;
-  --tag-6-bg: #e3e8ed;
-  --tag-6-fg: #4f5d6b;
-  --tag-7-bg: #ede8e3;
-  --tag-7-fg: #6b5a45;
-  --tag-8-bg: #e3edeb;
-  --tag-8-fg: #456b63;
 }
 
-/* Scoped dark mode — overrides blog palette when toggled */
 .blog-preview-dark {
   --blog-bg: hsl(218 13% 7.5%);
   --blog-surface: #121316;
@@ -50,413 +26,34 @@
   --blog-separator: color-mix(in oklab, #6a7282 22%, transparent);
   --blog-accent: color-mix(in oklch, oklch(48% 0.23 264) 60%, white);
   --blog-code-bg: #1c1d22;
-  --tag-1-bg: #3d3830;
-  --tag-1-fg: #c8bfa8;
-  --tag-2-bg: #303a36;
-  --tag-2-fg: #a8c8bb;
-  --tag-3-bg: #38303d;
-  --tag-3-fg: #bba8c8;
-  --tag-4-bg: #353d30;
-  --tag-4-fg: #b3c8a8;
-  --tag-5-bg: #3d3030;
-  --tag-5-fg: #c8a8a8;
-  --tag-6-bg: #30353d;
-  --tag-6-fg: #a8b8c8;
-  --tag-7-bg: #3d3830;
-  --tag-7-fg: #c8b8a0;
-  --tag-8-bg: #303d3a;
-  --tag-8-fg: #a0c8c0;
 }
 
-/* Preview toggle button */
-.blog-preview-toggle {
-  position: absolute;
-  top: 0.75em;
-  right: 0.75em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75em;
-  height: 1.75em;
-  border-radius: 0.375em;
-  border: none;
-  background: none;
-  color: var(--blog-muted);
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    background-color 0.15s;
-  z-index: 1;
-}
-.blog-preview-toggle:hover {
-  color: var(--blog-text);
-  background: var(--blog-separator);
-}
-
-/* Base WeChat Preview Theme Styles */
-#bm-md *,
-#bm-md *::before,
-#bm-md *::after {
-  box-sizing: border-box;
-}
-
-#bm-md {
-  color: #141413;
-  background-color: #ffffff;
-  font-family:
-    -apple-system-font, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei UI", "Microsoft YaHei", Arial, sans-serif;
-  font-size: 15px;
-  line-height: 1.75;
-  text-align: left;
-  letter-spacing: 0.034em;
-  word-break: break-word;
-  padding: 16px 16px 32px;
-}
-
-#bm-md h1,
-#bm-md h2,
-#bm-md h3,
-#bm-md h4,
-#bm-md h5,
-#bm-md h6 {
-  font-family: inherit;
-  font-weight: 600;
-  color: #141413;
-  line-height: 1.35;
-  margin-top: 1.8em;
-  margin-bottom: 0.8em;
-}
-
-#bm-md > h1:first-child,
-#bm-md > h2:first-child,
-#bm-md > h3:first-child,
-#bm-md > h4:first-child,
-#bm-md > h5:first-child,
-#bm-md > h6:first-child {
-  margin-top: 0;
-}
-
-#bm-md h1 {
-  font-size: 24px;
-  border-left: 4px solid #1b365d;
-  padding-left: 12px;
-  margin-top: 2em;
-  margin-bottom: 1em;
-}
-
-#bm-md h2 {
-  font-size: 20px;
-  border-left: 3px solid #1b365d;
-  padding-left: 10px;
-  margin-top: 1.8em;
-  margin-bottom: 0.8em;
-}
-
-#bm-md h3 {
-  font-size: 17px;
-  color: #1b365d;
-  margin-top: 1.5em;
-  margin-bottom: 0.6em;
-}
-
-#bm-md h4 {
-  font-size: 15px;
-  color: #3d3d3a;
-}
-
-#bm-md p {
-  margin-top: 0;
-  margin-bottom: 1.2em;
-  color: #2b2b2b;
-  line-height: 1.75;
-}
-
-#bm-md strong,
-#bm-md b {
-  color: #141413;
-  font-weight: 600;
-}
-
-#bm-md em,
-#bm-md i {
-  color: #2b2b2b;
-  font-style: italic;
-}
-
-#bm-md del,
-#bm-md s {
-  color: #8a8880;
-  text-decoration: line-through;
-}
-
-#bm-md a {
-  color: #1b365d;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  word-break: break-all;
-}
-
-#bm-md blockquote {
-  margin: 1.2em 0;
-  padding: 10px 14px;
-  border-left: 3px solid #1b365d;
-  background-color: #faf9f5;
-  color: #504e49;
-  border-radius: 2px;
-  line-height: 1.65;
-}
-
-#bm-md blockquote p {
-  margin-bottom: 0.6em;
-  color: #504e49;
-}
-
-#bm-md blockquote p:last-child {
-  margin-bottom: 0;
-}
-
-#bm-md ul,
-#bm-md ol {
-  margin-top: 0;
-  margin-bottom: 1.2em;
-  padding-left: 20px;
-  color: #2b2b2b;
-}
-
-#bm-md li {
-  margin-bottom: 0.4em;
-  line-height: 1.7;
-}
-
-#bm-md code {
-  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
-  font-size: 13px;
-  background-color: #faf9f5;
-  color: #1b365d;
-  padding: 2px 5px;
-  border-radius: 3px;
-  border: 1px solid #e8e6dc;
-}
-
-#bm-md pre {
-  margin: 1.2em 0;
-  padding: 12px 14px;
-  background-color: #faf9f5;
-  border: 1px solid #e8e6dc;
-  border-radius: 4px;
-  overflow-x: auto;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-#bm-md pre code {
-  background-color: transparent;
-  color: #141413;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
-}
-
-#bm-md table {
-  width: 100%;
-  margin: 1.2em 0;
-  border-collapse: collapse;
-  font-size: 13px;
-  color: #3d3d3a;
-  display: table;
-}
-
-#bm-md th,
-#bm-md td {
-  padding: 8px 10px;
-  border: 1px solid #e5e3d8;
-  text-align: left;
-}
-
-#bm-md th {
-  background-color: #faf9f5;
-  font-weight: 600;
-  color: #141413;
-}
-
-#bm-md hr {
-  margin: 2em 0;
-  border: none;
-  border-top: 1px solid #e5e3d8;
-}
-
-#bm-md img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 1.2em auto;
-  border-radius: 4px;
-}
-
-#bm-md .wechat-featured-image {
-  margin-bottom: 1.5em;
-  overflow: hidden;
-  border-radius: 6px;
-}
-
-#bm-md .wechat-featured-image img {
-  width: 100%;
-  margin: 0;
-}
-
-#bm-md .wechat-post-title {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #141413;
-  margin-bottom: 12px;
-}
-
-#bm-md .wechat-post-excerpt {
-  font-size: 14px;
-  color: #6b6a64;
-  line-height: 1.6;
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  background-color: #faf9f5;
-  border-left: 3px solid #1b365d;
-  border-radius: 2px;
-}
-
-#bm-md .wechat-reference-card {
-  margin: 1.2em 0;
-  padding: 12px 14px;
-  border: 1px solid #e5e3d8;
-  border-radius: 4px;
-  background-color: #faf9f5;
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-#bm-md .wechat-reference-img {
-  width: 80px;
-  height: 60px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-#bm-md .wechat-reference-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  margin: 0;
-}
-
-#bm-md .wechat-reference-body {
-  flex: 1;
-  min-width: 0;
-}
-
-#bm-md .wechat-reference-title {
-  font-weight: 600;
-  font-size: 14px;
-  color: #1b365d;
-  margin-bottom: 4px;
-}
-
-#bm-md .wechat-reference-desc {
-  font-size: 12px;
-  color: #6b6a64;
-  margin-bottom: 4px;
-}
-
-#bm-md .wechat-reference-url {
-  font-size: 11px;
-  color: #8a8880;
-  word-break: break-all;
-}
-
-#bm-md .wechat-footnotes {
-  margin-top: 2em;
-  padding-top: 1em;
-  border-top: 1px solid #e5e3d8;
-  font-size: 12px;
-  color: #6b6a64;
-}
-
-#bm-md .wechat-footnotes h4 {
-  font-size: 13px;
-  font-weight: 600;
-  color: #141413;
-  margin-top: 0;
-  margin-bottom: 8px;
-}
-
-#bm-md .wechat-footnotes ol {
-  padding-left: 18px;
-  margin-bottom: 0;
-}
-
-#bm-md .wechat-footnotes li {
-  margin-bottom: 4px;
-  line-height: 1.5;
-}
-
-#bm-md .wechat-footnote-ref {
-  font-size: 10px;
-  vertical-align: super;
-  color: #1b365d;
-  padding: 0 2px;
-}
-
-/* Scoped dark mode overrides for WeChat preview in dark mode */
-.wechat-preview-dark {
-  background-color: #1a1a1a !important;
-  color: #e5e5e5 !important;
-}
-
+.wechat-preview-dark,
 .wechat-preview-dark #bm-md {
   background-color: #1a1a1a !important;
   color: #e5e5e5 !important;
 }
 
-.wechat-preview-dark #bm-md h1,
-.wechat-preview-dark #bm-md h2,
-.wechat-preview-dark #bm-md h3,
-.wechat-preview-dark #bm-md h4,
-.wechat-preview-dark #bm-md h5,
-.wechat-preview-dark #bm-md h6,
-.wechat-preview-dark #bm-md strong,
-.wechat-preview-dark #bm-md b,
-.wechat-preview-dark #bm-md .wechat-post-title,
-.wechat-preview-dark #bm-md .wechat-footnotes h4 {
+.wechat-preview-dark
+  #bm-md
+  :is(h1, h2, h3, h4, h5, h6, strong, b, .wechat-post-title, .wechat-footnotes h4) {
   color: #f3f3f3 !important;
 }
 
-.wechat-preview-dark #bm-md p,
-.wechat-preview-dark #bm-md li,
-.wechat-preview-dark #bm-md td,
-.wechat-preview-dark #bm-md th,
-.wechat-preview-dark #bm-md em,
-.wechat-preview-dark #bm-md i {
+.wechat-preview-dark #bm-md :is(p, li, td, th, em, i) {
   color: #d1d1d1 !important;
 }
 
-.wechat-preview-dark #bm-md a {
+.wechat-preview-dark #bm-md :is(a, .wechat-reference-title, .wechat-footnote-ref) {
   color: #70a0e0 !important;
 }
 
-.wechat-preview-dark #bm-md blockquote,
-.wechat-preview-dark #bm-md pre,
-.wechat-preview-dark #bm-md code,
-.wechat-preview-dark #bm-md .wechat-post-excerpt,
-.wechat-preview-dark #bm-md .wechat-reference-card {
+.wechat-preview-dark
+  #bm-md
+  :is(blockquote, pre, code, .wechat-post-excerpt, .wechat-reference-card) {
   background-color: #242424 !important;
   border-color: #383838 !important;
   color: #cccccc !important;
-}
-
-.wechat-preview-dark #bm-md .wechat-reference-title {
-  color: #70a0e0 !important;
 }
 
 .wechat-preview-dark #bm-md .wechat-reference-desc {
@@ -467,16 +64,10 @@
   color: #888884 !important;
 }
 
-.wechat-preview-dark #bm-md .wechat-footnote-ref {
-  color: #70a0e0 !important;
-}
-
 .wechat-preview-dark #bm-md th {
   background-color: #282828 !important;
 }
 
-.wechat-preview-dark #bm-md hr,
-.wechat-preview-dark #bm-md td,
-.wechat-preview-dark #bm-md .wechat-footnotes {
+.wechat-preview-dark #bm-md :is(hr, td, .wechat-footnotes) {
   border-color: #383838 !important;
 }

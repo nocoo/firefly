@@ -1,14 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "bun:test";
 import { NextRequest } from "next/server";
 
-vi.mock("@/lib/auth", () => ({
-  auth: vi.fn(),
-}));
-
-vi.mock("@/lib/db", () => ({
-  getDb: vi.fn(),
-}));
-
+vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getDb: vi.fn() }));
 vi.mock("@/data/entities/human", () => ({
   createHuman: vi.fn(),
   getHumanById: vi.fn(),
@@ -18,14 +12,18 @@ vi.mock("@/data/entities/human", () => ({
   deleteHuman: vi.fn(),
   listHumans: vi.fn(),
 }));
-
-vi.mock("@/data/settings", () => ({
-  updateDefaultHumanId: vi.fn(),
-}));
+vi.mock("@/data/settings", () => ({ updateDefaultHumanId: vi.fn() }));
 
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { createHuman, getHumanByEmail, getHumanBySlug, deleteHuman } from "@/data/entities/human";
+import {
+  createHuman,
+  getHumanById,
+  getHumanByEmail,
+  getHumanBySlug,
+  updateHuman,
+  deleteHuman,
+} from "@/data/entities/human";
 import { updateDefaultHumanId } from "@/data/settings";
 import { POST } from "./route";
 import { PATCH, DELETE } from "./[id]/route";
@@ -42,100 +40,56 @@ const mockHuman = {
   created_at: now,
   updated_at: now,
 };
-
-function jsonRequest(url: string, method: string, body: unknown): NextRequest {
-  return new NextRequest(url, {
+const ctx = { params: Promise.resolve({ id: "human-1" }) };
+const jsonReq = (path: string, method: string, body?: unknown) =>
+  new NextRequest(`http://localhost/api/admin/authors${path}`, {
     method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-describe("POST /api/admin/authors", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(auth).mockResolvedValue({ user: { email: "a@b.com" } } as never);
-    vi.mocked(getDb).mockReturnValue({} as never);
-    vi.mocked(getHumanBySlug).mockResolvedValue(null);
-    vi.mocked(getHumanByEmail).mockResolvedValue(null);
+    ...(body !== undefined && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   });
 
-  it("creates a human with normalized email", async () => {
-    vi.mocked(createHuman).mockResolvedValue(mockHuman);
-    const res = await POST(
-      jsonRequest("http://localhost/api/admin/authors", "POST", {
-        name: "Li Zheng",
-        slug: "li-zheng",
-        email: "  LI@Example.COM ",
-      }),
-    );
-    expect(res.status).toBe(201);
-    expect(createHuman).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({
-        name: "Li Zheng",
-        slug: "li-zheng",
-        email: "  LI@Example.COM ",
-      }),
-    );
-  });
-
-  it("rejects a duplicate slug", async () => {
-    vi.mocked(getHumanBySlug).mockResolvedValue(mockHuman);
-    const res = await POST(
-      jsonRequest("http://localhost/api/admin/authors", "POST", {
-        name: "Other",
-        slug: "li-zheng",
-      }),
-    );
-    expect(res.status).toBe(400);
-    expect(createHuman).not.toHaveBeenCalled();
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(auth).mockResolvedValue({ user: { email: "a@b.com" } } as never);
+  vi.mocked(getDb).mockReturnValue({} as never);
+  vi.mocked(getHumanBySlug).mockResolvedValue(null);
+  vi.mocked(getHumanByEmail).mockResolvedValue(null);
 });
 
-describe("PATCH /api/admin/authors/[id]", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(auth).mockResolvedValue({ user: { email: "a@b.com" } } as never);
-    vi.mocked(getDb).mockReturnValue({} as never);
+describe("/api/admin/authors", () => {
+  it("POST creates a human passing email through and rejects duplicate slugs", async () => {
+    vi.mocked(createHuman).mockResolvedValue(mockHuman);
+    const created = await POST(
+      jsonReq("", "POST", { name: "Li Zheng", slug: "li-zheng", email: "  LI@Example.COM " }),
+    );
+    expect(created.status).toBe(201);
+    expect(createHuman).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ name: "Li Zheng", slug: "li-zheng", email: "  LI@Example.COM " }),
+    );
+
+    vi.mocked(createHuman).mockClear();
+    vi.mocked(getHumanBySlug).mockResolvedValue(mockHuman);
+    const dup = await POST(jsonReq("", "POST", { name: "Other", slug: "li-zheng" }));
+    expect(dup.status).toBe(400);
+    expect(createHuman).not.toHaveBeenCalled();
   });
 
-  it("sets the default human without rewriting other fields", async () => {
-    const { getHumanById, updateHuman } = await import("@/data/entities/human");
+  it("PATCH sets the default human without rewriting other fields", async () => {
     vi.mocked(getHumanById).mockResolvedValue(mockHuman);
     vi.mocked(updateHuman).mockResolvedValue(mockHuman);
     vi.mocked(updateDefaultHumanId).mockResolvedValue({} as never);
 
-    const res = await PATCH(
-      jsonRequest("http://localhost/api/admin/authors/human-1", "PATCH", {
-        is_default: true,
-      }),
-      { params: Promise.resolve({ id: "human-1" }) },
-    );
+    const res = await PATCH(jsonReq("/human-1", "PATCH", { is_default: true }), ctx);
     expect(res.status).toBe(200);
     expect(updateDefaultHumanId).toHaveBeenCalledWith({}, "human-1");
   });
-});
 
-describe("DELETE /api/admin/authors/[id]", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(auth).mockResolvedValue({ user: { email: "a@b.com" } } as never);
-    vi.mocked(getDb).mockReturnValue({} as never);
-  });
-
-  it("returns 409 when the human still has posts", async () => {
-    vi.mocked(deleteHuman).mockResolvedValue({
-      success: false,
-      reason: "has_posts",
-      postCount: 3,
-    });
-    const res = await DELETE(
-      new NextRequest("http://localhost/api/admin/authors/human-1", {
-        method: "DELETE",
-      }),
-      { params: Promise.resolve({ id: "human-1" }) },
-    );
+  it("DELETE returns 409 when the human still has posts", async () => {
+    vi.mocked(deleteHuman).mockResolvedValue({ success: false, reason: "has_posts", postCount: 3 });
+    const res = await DELETE(jsonReq("/human-1", "DELETE"), ctx);
     expect(res.status).toBe(409);
   });
 });

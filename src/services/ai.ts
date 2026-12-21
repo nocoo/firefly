@@ -1,58 +1,10 @@
-/**
- * AI service module — delegates to @nocoo/next-ai for provider/config/client.
- * Only firefly-specific prompt logic lives here.
- */
-
-import {
-  AiProviderRegistry,
-  CUSTOM_PROVIDER_INFO as NEXT_AI_CUSTOM_PROVIDER_INFO,
-  isValidProvider,
-  resolveAiConfig,
-  type AiConfig,
-  type AiProviderInfo,
-  type AiSettingsInput,
-  type SdkType,
-} from "@nocoo/next-ai";
+import { isValidProvider, resolveAiConfig, type AiProvider, type SdkType } from "@nocoo/next-ai";
 import { createAiModel } from "@nocoo/next-ai/server";
-
-// Re-export from next-ai for backward compatibility
-export {
-  AiProviderRegistry,
-  isValidProvider,
-  resolveAiConfig,
-  type AiConfig,
-  type AiProviderInfo,
-  type AiSettingsInput,
-  type SdkType,
-};
-
-export { createAiModel };
-
-// Backward-compatible type alias (firefly historically narrowed this to a union)
-export type AiProvider = string;
-
-// ── Backward-compatible registry shims ──
-
-const defaultRegistry = new AiProviderRegistry();
-
-export const AI_PROVIDERS: Record<string, AiProviderInfo> = Object.fromEntries(
-  defaultRegistry.getAll().map((p) => [p.id, p]),
-);
-
-export const ALL_PROVIDER_IDS: string[] = defaultRegistry.getAllIds();
-
-export const CUSTOM_PROVIDER_INFO = NEXT_AI_CUSTOM_PROVIDER_INFO;
-
-export function getProviderConfig(providerId: string): AiProviderInfo | undefined {
-  if (providerId === "custom") return undefined;
-  return defaultRegistry.get(providerId);
-}
-
-// ── Excerpt generation ──
-
 import { generateText } from "ai";
 import { getDb } from "@/lib/db";
 import { getAiSettings } from "@/data/ai-settings";
+
+export { isValidProvider, resolveAiConfig, type AiProvider, type SdkType };
 
 export const EXCERPT_PROMPT = `你是这篇文章的作者，用中文写一段摘要。
 
@@ -66,43 +18,6 @@ export const EXCERPT_PROMPT = `你是这篇文章的作者，用中文写一段�
 - 不要用"本文探讨了""作者认为""笔者""这篇文章将"这类套话
 - 不要用 markdown 格式，不要加引号包裹，输出纯文本`;
 
-/**
- * Generate a blog post excerpt using the configured AI provider.
- *
- * Reads AI settings from DB, resolves provider config, and calls
- * generateText() with a prompt designed to produce a human-sounding,
- * length-controlled summary.
- *
- * @throws Error("AI not configured") when provider or API key is missing
- */
-export async function generateExcerpt(title: string, content: string): Promise<string> {
-  const db = getDb();
-  const settings = await getAiSettings(db);
-
-  if (!settings.provider || !settings.apiKey) {
-    throw new Error("AI not configured");
-  }
-
-  const config = resolveAiConfig({
-    provider: settings.provider,
-    apiKey: settings.apiKey,
-    model: settings.model,
-    ...(settings.baseURL ? { baseURL: settings.baseURL } : {}),
-    ...(settings.sdkType ? { sdkType: settings.sdkType as SdkType } : {}),
-    ...(settings.authType ? { authType: settings.authType } : {}),
-  });
-
-  const result = await generateText({
-    model: createAiModel(config),
-    prompt: `${EXCERPT_PROMPT}\n\n标题：${title}\n\n正文：\n${content}`,
-    maxOutputTokens: 1024,
-  });
-
-  return result.text.trim();
-}
-
-// ── Unfurl metadata summarization ──
-
 export const UNFURL_PROMPT = `你是一个收藏者，正在为书签写标题和描述。
 
 规则：
@@ -114,67 +29,61 @@ export const UNFURL_PROMPT = `你是一个收藏者，正在为书签写标题�
 - 不要用"本文""该文""笔者"这类套话
 - 只输出 JSON，不要输出其他内容：{"title":"...","description":"..."}`;
 
-/**
- * Summarize unfurled URL metadata using the configured AI provider.
- *
- * **Never throws** — returns null on any failure:
- * - AI not configured (no provider/key) → null
- * - Model timeout / rate limit / network error → null
- * - Response not valid JSON → null
- *
- * Uses strict JSON output format so reasoning-model content is ignored.
- */
-export async function summarizeUnfurl(
-  ogTitle: string | null,
-  ogDescription: string | null,
-  bodyText: string,
-): Promise<{ title: string; description: string } | null> {
-  try {
-    const db = getDb();
-    const settings = await getAiSettings(db);
-
-    if (!settings.provider || !settings.apiKey) {
-      return null;
-    }
-
-    const config = resolveAiConfig({
+async function getConfiguredModel() {
+  const settings = await getAiSettings(getDb());
+  if (!settings.provider || !settings.apiKey) return null;
+  return createAiModel(
+    resolveAiConfig({
       provider: settings.provider,
       apiKey: settings.apiKey,
       model: settings.model,
       ...(settings.baseURL ? { baseURL: settings.baseURL } : {}),
       ...(settings.sdkType ? { sdkType: settings.sdkType as SdkType } : {}),
       ...(settings.authType ? { authType: settings.authType } : {}),
-    });
+    }),
+  );
+}
 
-    const contextParts: string[] = [];
-    if (ogTitle) contextParts.push(`OG Title: ${ogTitle}`);
-    if (ogDescription) contextParts.push(`OG Description: ${ogDescription}`);
-    if (bodyText) contextParts.push(`Page Content:\n${bodyText}`);
+export async function generateExcerpt(title: string, content: string): Promise<string> {
+  const model = await getConfiguredModel();
+  if (!model) throw new Error("AI not configured");
+  const { text } = await generateText({
+    model,
+    prompt: `${EXCERPT_PROMPT}\n\n标题：${title}\n\n正文：\n${content}`,
+    maxOutputTokens: 1024,
+  });
+  return text.trim();
+}
 
-    if (contextParts.length === 0) return null;
+export async function summarizeUnfurl(
+  ogTitle: string | null,
+  ogDescription: string | null,
+  bodyText: string,
+): Promise<{ title: string; description: string } | null> {
+  try {
+    const model = await getConfiguredModel();
+    if (!model) return null;
 
-    const result = await generateText({
-      model: createAiModel(config),
-      prompt: `${UNFURL_PROMPT}\n\n${contextParts.join("\n\n")}`,
+    const parts = [
+      ogTitle && `OG Title: ${ogTitle}`,
+      ogDescription && `OG Description: ${ogDescription}`,
+      bodyText && `Page Content:\n${bodyText}`,
+    ].filter(Boolean);
+    if (parts.length === 0) return null;
+
+    const { text } = await generateText({
+      model,
+      prompt: `${UNFURL_PROMPT}\n\n${parts.join("\n\n")}`,
       maxOutputTokens: 1024,
     });
+    const match = text.trim().match(/\{[\s\S]*?\}/);
+    if (!match) return null;
 
-    const text = result.text.trim();
-    if (!text) return null;
-
-    // Extract JSON from response (tolerates markdown fences and surrounding text)
-    const jsonMatch = text.match(/\{[\s\S]*?\}/);
-    if (!jsonMatch) return null;
-
-    const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    const parsed = JSON.parse(match[0]) as Record<string, unknown>;
     const title = typeof parsed.title === "string" ? parsed.title.trim() : "";
     const description = typeof parsed.description === "string" ? parsed.description.trim() : "";
-
-    if (!title) return null;
-
-    return { title, description };
+    return title ? { title, description } : null;
   } catch (err) {
-    // Never throw — AI failure is not an error
     console.warn("[summarizeUnfurl] AI enhancement failed:", err);
     return null;
   }

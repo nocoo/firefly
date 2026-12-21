@@ -1,128 +1,79 @@
-// ---------------------------------------------------------------------------
-// MCP token validation middleware
-// ---------------------------------------------------------------------------
-
+import { createHash } from "node:crypto";
+import { getValidTokenByHash, sha256, updateLastUsed } from "@/data/mcp-tokens";
 import type { Db } from "@/lib/db";
 import type { McpToken } from "@/models/types";
-import { getValidTokenByHash, updateLastUsed, sha256 } from "@/data/mcp-tokens";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export interface McpAuthResult {
-  valid: true;
-  token: McpToken;
+export const verifyPkceS256 = async (codeVerifier: string, codeChallenge: string) =>
+  createHash("sha256").update(codeVerifier).digest("base64url") === codeChallenge;
+
+export const isLoopbackUrl = (url: URL): boolean =>
+  url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
+
+export function isLoopbackRedirectUri(uri: string): boolean {
+  try {
+    return isLoopbackUrl(new URL(uri));
+  } catch {
+    return false;
+  }
 }
 
-export interface McpAuthError {
-  valid: false;
-  status: number;
-  error: string;
-}
+export const getOAuthMetadata = (issuer: string) => ({
+  issuer,
+  authorization_endpoint: `${issuer}/api/mcp/authorize`,
+  token_endpoint: `${issuer}/api/mcp/token`,
+  registration_endpoint: `${issuer}/api/mcp/register`,
+  response_types_supported: ["code"],
+  grant_types_supported: ["authorization_code", "refresh_token"],
+  code_challenge_methods_supported: ["S256"],
+  token_endpoint_auth_methods_supported: ["none"],
+  scopes_supported: ["full", "author"],
+});
 
+export type McpAuthResult = { valid: true; token: McpToken };
+export type McpAuthError = { valid: false; status: number; error: string };
 export type McpAuthOutcome = McpAuthResult | McpAuthError;
 
-// ---------------------------------------------------------------------------
-// extractBearerToken
-// ---------------------------------------------------------------------------
+const authError = (status: number, error: string): McpAuthError => ({
+  valid: false,
+  status,
+  error,
+});
 
-/** Extract bearer token from Authorization header. Returns null if missing/malformed. */
-export function extractBearerToken(authHeader: string | null): string | null {
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
-  return match ? match[1] : null;
-}
+export const extractBearerToken = (authHeader: string | null): string | null =>
+  authHeader?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? null;
 
-// ---------------------------------------------------------------------------
-// validateMcpToken
-// ---------------------------------------------------------------------------
-
-/** Validate a bearer token from a request. Updates last_used_at on success. */
 export async function validateMcpToken(db: Db, authHeader: string | null): Promise<McpAuthOutcome> {
   const bearerToken = extractBearerToken(authHeader);
+  if (!bearerToken) return authError(401, "Invalid or missing token");
 
-  if (!bearerToken) {
-    return {
-      valid: false,
-      status: 401,
-      error: "Invalid or missing token",
-    };
-  }
+  const token = await getValidTokenByHash(db, await sha256(bearerToken));
+  if (!token) return authError(401, "Invalid or missing token");
 
-  const tokenHash = await sha256(bearerToken);
-  const token = await getValidTokenByHash(db, tokenHash);
-
-  if (!token) {
-    return {
-      valid: false,
-      status: 401,
-      error: "Invalid or missing token",
-    };
-  }
-
-  // Fire-and-forget: update last_used_at
-  updateLastUsed(db, token.id).catch(() => {
-    // Intentionally swallow — usage tracking is non-critical
-  });
-
+  updateLastUsed(db, token.id).catch(() => undefined);
   return { valid: true, token };
 }
 
-// ---------------------------------------------------------------------------
-// validateOrigin
-// ---------------------------------------------------------------------------
-
-/**
- * Validate Origin header per MCP security spec.
- *
- * The check prevents DNS-rebinding attacks from browser-based origins.
- * Non-web protocols (e.g. vscode-file://, electron://, tauri://) are
- * sent by desktop clients and are not susceptible — allow them through.
- */
 export function validateOrigin(origin: string | null, siteUrl: string): McpAuthError | null {
-  if (!origin) return null; // CLI clients don't send Origin — allow
+  if (!origin) return null;
 
-  // Allow site origin
   try {
-    const siteOrigin = new URL(siteUrl).origin;
-    if (origin === siteOrigin) return null;
+    if (origin === new URL(siteUrl).origin) return null;
   } catch {
-    // Invalid siteUrl — skip check
+    // Ignore invalid siteUrl
   }
 
-  // Only enforce restrictions on http(s) web origins.
-  // Non-web protocols (vscode-file://, electron://, tauri://, etc.)
-  // come from desktop/IDE clients and cannot perform DNS-rebinding.
   let parsed: URL;
   try {
     parsed = new URL(origin);
   } catch {
-    // Malformed origin — reject
-    return {
-      valid: false,
-      status: 403,
-      error: "Origin not allowed",
-    };
+    return authError(403, "Origin not allowed");
   }
 
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return null; // Non-web protocol — allow (desktop/IDE client)
-  }
+  // Non-web protocols (vscode-file://, electron://, tauri://) come from desktop clients and cannot DNS-rebind.
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (isLoopbackUrl(parsed)) return null;
 
-  // Allow loopback origins — parse URL and compare hostname exactly
-  if (
-    parsed.protocol === "http:" &&
-    (parsed.hostname === "localhost" ||
-      parsed.hostname === "127.0.0.1" ||
-      parsed.hostname === "[::1]")
-  ) {
-    return null;
-  }
-
-  return {
-    valid: false,
-    status: 403,
-    error: "Origin not allowed",
-  };
+  return authError(403, "Origin not allowed");
 }

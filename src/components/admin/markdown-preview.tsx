@@ -1,19 +1,18 @@
 "use client";
 
-import { useMemo, useState, useCallback, useDeferredValue } from "react";
-import { Sun, Moon, Monitor, Smartphone, Globe, Share2, Copy, Check } from "@nocoo/basalt/icons";
-import { useTheme } from "next-themes";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { Button } from "@nocoo/basalt/components/button";
+import { SegmentControl } from "@nocoo/basalt/components/segment-control";
 import { toast } from "@nocoo/basalt/components/toast";
-import { renderMarkdown } from "@/models/markdown";
-import { renderPostExport } from "@/lib/post-export";
+import { Check, Copy, Globe, Monitor, Moon, Share2, Smartphone, Sun } from "@nocoo/basalt/icons";
+import { useTheme } from "next-themes";
 import { ArticleBody } from "@/components/blog/article-body";
 import { ReferenceCard } from "@/components/blog/reference-card";
-import {
-  buildWeChatStructure,
-  copyWechatHtmlToClipboard,
-  copyHtmlToClipboard,
-  stripImagesFromHtml,
-} from "@/lib/wechat";
+import { renderPostExport } from "@/lib/post-export";
+import { copyHtmlToClipboard, stripImagesFromHtml } from "@/lib/wechat/clipboard";
+import { buildWeChatStructure } from "@/lib/wechat/formatter";
+import { WECHAT_THEME_CSS } from "@/lib/wechat/theme";
+import { renderMarkdown } from "@/models/markdown";
 
 export type DeviceMode = "desktop" | "mobile";
 export type PlatformMode = "web" | "wechat";
@@ -29,41 +28,41 @@ interface MarkdownPreviewProps {
   referenceImage?: string;
 }
 
-export function MarkdownPreview({
-  title,
-  excerpt,
-  content,
-  featuredImage,
-  referenceUrl,
-  referenceTitle,
-  referenceDescription,
-  referenceImage,
-}: MarkdownPreviewProps) {
-  // 1. Theme mode: light vs dark
+const opt = (value: string, Icon: React.ElementType, text: string) => ({
+  value,
+  label: (
+    <span className="inline-flex items-center gap-1">
+      <Icon className="h-3.5 w-3.5" />
+      {text}
+    </span>
+  ),
+});
+
+const DEVICE_OPTIONS = [opt("desktop", Monitor, "桌面"), opt("mobile", Smartphone, "移动")];
+const PLATFORM_OPTIONS = [opt("web", Globe, "网站"), opt("wechat", Share2, "公众号")];
+
+export function MarkdownPreview(props: MarkdownPreviewProps) {
+  const {
+    title,
+    excerpt,
+    content,
+    featuredImage,
+    referenceUrl,
+    referenceTitle,
+    referenceDescription,
+    referenceImage,
+  } = props;
   const { resolvedTheme } = useTheme();
   const [previewDark, setPreviewDark] = useState(resolvedTheme === "dark");
-  const togglePreviewTheme = useCallback(() => setPreviewDark((d) => !d), []);
-
-  // 2. Device mode: desktop vs mobile
   const [deviceMode, setDeviceMode] = useState<DeviceMode>("desktop");
-
-  // 3. Platform mode: web vs wechat
   const [platformMode, setPlatformMode] = useState<PlatformMode>("web");
+  const [copiedKey, setCopiedKey] = useState<PlatformMode | null>(null);
 
-  // Copy state feedback
-  const [wechatCopied, setWechatCopied] = useState(false);
-  const [webCopied, setWebCopied] = useState(false);
-
-  // Markdown rendering
   const html = useMemo(() => (content ? renderMarkdown(content) : ""), [content]);
-
-  // Deferred content for preview rendering to keep editor typing fluid
   const deferredHtml = useDeferredValue(html);
   const deferredTitle = useDeferredValue(title);
   const deferredExcerpt = useDeferredValue(excerpt);
 
-  // WeChat preview HTML: use fast structural HTML + scoped CSS in preview,
-  // avoiding synchronous heavy juice DOM parsing on every keystroke.
   const wechatPreviewHtml = useMemo(() => {
     if (platformMode !== "wechat") return "";
     const structured = buildWeChatStructure(deferredHtml, {
@@ -88,31 +87,39 @@ export function MarkdownPreview({
     referenceImage,
   ]);
 
-  const handleCopyWeChat = useCallback(async () => {
-    // Generate full inlined CSS with juice only on demand when user copies
-    const inlinedHtml = renderPostExport(
-      {
-        content,
-        title: title ?? "",
-        excerpt: excerpt ?? null,
-        featured_image: featuredImage ?? null,
-        reference_url: referenceUrl ?? null,
-        reference_title: referenceTitle ?? null,
-        reference_description: referenceDescription ?? null,
-        reference_image: referenceImage ?? null,
-      },
-      "wechat",
-    ).html;
+  const handleCopy = useCallback(async () => {
+    const isWechat = platformMode === "wechat";
+    if (!isWechat && !html) return;
+    const payload = isWechat
+      ? renderPostExport(
+          {
+            content,
+            title: title ?? "",
+            excerpt: excerpt ?? null,
+            featured_image: featuredImage ?? null,
+            reference_url: referenceUrl ?? null,
+            reference_title: referenceTitle ?? null,
+            reference_description: referenceDescription ?? null,
+            reference_image: referenceImage ?? null,
+          },
+          "wechat",
+        ).html
+      : stripImagesFromHtml(html);
 
-    const success = await copyWechatHtmlToClipboard(inlinedHtml);
-    if (success) {
-      setWechatCopied(true);
-      toast.success("已复制微信公众号格式到剪贴板，可直接在微信编辑器粘贴");
-      setTimeout(() => setWechatCopied(false), 2000);
+    if (await copyHtmlToClipboard(payload)) {
+      setCopiedKey(platformMode);
+      toast.success(
+        isWechat
+          ? "已复制微信公众号格式到剪贴板，可直接在微信编辑器粘贴"
+          : "已复制正文内容（不含标题、摘要及图片）",
+      );
+      setTimeout(() => setCopiedKey((curr) => (curr === platformMode ? null : curr)), 2000);
     } else {
       toast.danger("复制失败，请重试");
     }
   }, [
+    platformMode,
+    html,
     content,
     title,
     excerpt,
@@ -123,161 +130,70 @@ export function MarkdownPreview({
     referenceImage,
   ]);
 
-  const handleCopyWebText = useCallback(async () => {
-    if (!html) return;
-    // Only copy body content, excluding title, excerpt, and images
-    const textOnlyHtml = stripImagesFromHtml(html);
-    const success = await copyHtmlToClipboard(textOnlyHtml);
-    if (success) {
-      setWebCopied(true);
-      toast.success("已复制正文内容（不含标题、摘要及图片）");
-      setTimeout(() => setWebCopied(false), 2000);
-    } else {
-      toast.danger("复制失败，请重试");
-    }
-  }, [html]);
-
-  // Empty state logic:
-  // Web preview displays title, excerpt, content, featured image, and reference card.
-  const webIsEmpty =
-    !title?.trim() &&
-    !excerpt?.trim() &&
-    !content?.trim() &&
-    !featuredImage?.trim() &&
-    !referenceUrl?.trim();
-
-  // WeChat preview explicitly omits title and excerpt, so empty state depends solely
-  // on whether there is actual content, cover image, or reference.
-  const wechatIsEmpty = !content?.trim() && !featuredImage?.trim() && !referenceUrl?.trim();
-
-  const isCurrentEmpty = platformMode === "wechat" ? wechatIsEmpty : webIsEmpty;
+  const wechatEmpty = !content?.trim() && !featuredImage?.trim() && !referenceUrl?.trim();
+  const isWechat = platformMode === "wechat";
+  const isCurrentEmpty = isWechat ? wechatEmpty : !title?.trim() && !excerpt?.trim() && wechatEmpty;
+  const isCopied = copiedKey === platformMode;
 
   return (
     <div className="flex h-full flex-col bg-basalt-muted/20">
-      {/* Top Action / Mode Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-basalt-border bg-basalt-card px-3 py-2 text-sm">
-        {/* Left: Mode toggles */}
         <div className="flex items-center gap-1.5">
-          {/* Group 1: Device (Desktop / Mobile) */}
-          <div className="inline-flex items-center rounded-lg border border-basalt-border bg-basalt-muted/40 p-0.5">
-            <button
-              type="button"
-              onClick={() => setDeviceMode("desktop")}
-              aria-label="桌面视图"
-              title="桌面视图"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                deviceMode === "desktop"
-                  ? "bg-basalt-background text-basalt-foreground shadow-xs"
-                  : "text-basalt-muted-foreground hover:text-basalt-foreground"
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" />
-              <span>桌面</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeviceMode("mobile")}
-              aria-label="移动视图"
-              title="移动视图"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                deviceMode === "mobile"
-                  ? "bg-basalt-background text-basalt-foreground shadow-xs"
-                  : "text-basalt-muted-foreground hover:text-basalt-foreground"
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>移动</span>
-            </button>
-          </div>
-
-          {/* Group 2: Platform (Web / WeChat) */}
-          <div className="inline-flex items-center rounded-lg border border-basalt-border bg-basalt-muted/40 p-0.5">
-            <button
-              type="button"
-              onClick={() => setPlatformMode("web")}
-              aria-label="网站模式"
-              title="网站模式"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                platformMode === "web"
-                  ? "bg-basalt-background text-basalt-foreground shadow-xs"
-                  : "text-basalt-muted-foreground hover:text-basalt-foreground"
-              }`}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>网站</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPlatformMode("wechat")}
-              aria-label="微信公众号模式"
-              title="微信公众号模式"
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                platformMode === "wechat"
-                  ? "bg-basalt-background text-basalt-foreground shadow-xs"
-                  : "text-basalt-muted-foreground hover:text-basalt-foreground"
-              }`}
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              <span>公众号</span>
-            </button>
-          </div>
+          <SegmentControl
+            aria-label="预览设备"
+            value={deviceMode}
+            onValueChange={(v) => setDeviceMode(v as DeviceMode)}
+            options={DEVICE_OPTIONS}
+          />
+          <SegmentControl
+            aria-label="预览平台"
+            value={platformMode}
+            onValueChange={(v) => setPlatformMode(v as PlatformMode)}
+            options={PLATFORM_OPTIONS}
+          />
         </div>
-
-        {/* Right: Actions (Copy format + Light/Dark toggle) */}
         <div className="flex items-center gap-1.5">
-          {platformMode === "wechat" && (
-            <button
-              type="button"
-              onClick={handleCopyWeChat}
-              disabled={wechatIsEmpty}
-              title="复制微信公众号排版到剪贴板（不含标题与摘要，含图片）"
-              className="inline-flex items-center gap-1.5 rounded-md border border-basalt-primary/20 bg-basalt-primary/10 px-2.5 py-1 text-xs font-medium text-basalt-primary transition-colors hover:bg-basalt-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {wechatCopied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{wechatCopied ? "已复制" : "复制公众号格式"}</span>
-            </button>
-          )}
-
-          {platformMode === "web" && (
-            <button
-              type="button"
-              onClick={handleCopyWebText}
-              disabled={!content?.trim()}
-              title="复制正文内容（不含标题、摘要及图片）"
-              className="inline-flex items-center gap-1.5 rounded-md border border-basalt-border bg-basalt-card px-2.5 py-1 text-xs font-medium text-basalt-foreground transition-colors hover:bg-basalt-accent disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {webCopied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{webCopied ? "已复制正文" : "复制正文"}</span>
-            </button>
-          )}
-
-          {/* Group 3: Theme mode toggle */}
-          <button
-            type="button"
-            onClick={togglePreviewTheme}
+          <Button
+            size="sm"
+            variant={isWechat ? "secondary" : "outline"}
+            onClick={() => void handleCopy()}
+            disabled={isWechat ? wechatEmpty : !content?.trim()}
+            title={
+              isWechat
+                ? "复制微信公众号排版到剪贴板（不含标题与摘要，含图片）"
+                : "复制正文内容（不含标题、摘要及图片）"
+            }
+          >
+            {isCopied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            {isWechat
+              ? isCopied
+                ? "已复制"
+                : "复制公众号格式"
+              : isCopied
+                ? "已复制正文"
+                : "复制正文"}
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="outline"
+            onClick={() => setPreviewDark((d) => !d)}
             aria-label={previewDark ? "切换为浅色" : "切换为深色"}
             title={previewDark ? "切换为浅色" : "切换为深色"}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-basalt-border bg-basalt-card text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground"
           >
             {previewDark ? (
               <Sun className="h-3.5 w-3.5" strokeWidth={1.5} />
             ) : (
               <Moon className="h-3.5 w-3.5" strokeWidth={1.5} />
             )}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Main Preview Container */}
-      <div className="flex-1 overflow-y-auto p-4 flex justify-center">
+      <div className="flex flex-1 justify-center overflow-y-auto p-4">
         {isCurrentEmpty ? (
           <div className="flex h-full items-center justify-center self-center">
             <p className="text-sm text-basalt-muted-foreground">开始编写以查看实时预览</p>
@@ -286,16 +202,13 @@ export function MarkdownPreview({
           <div
             className={`w-full transition-all duration-200 ${
               deviceMode === "mobile"
-                ? "max-w-[390px] shadow-lg rounded-2xl border border-basalt-border overflow-hidden my-auto"
+                ? "my-auto max-w-[390px] overflow-hidden rounded-2xl border border-basalt-border shadow-lg"
                 : "max-w-none"
             }`}
           >
-            {platformMode === "web" ? (
-              /* Web Mode Rendering */
+            {!isWechat ? (
               <div
-                className={`blog-preview-theme ${
-                  previewDark ? "blog-preview-dark dark" : ""
-                } ${deviceMode === "mobile" ? "!min-h-[640px] px-5 py-6" : ""}`}
+                className={`blog-preview-theme ${previewDark ? "blog-preview-dark dark" : ""} ${deviceMode === "mobile" ? "!min-h-[640px] px-5 py-6" : ""}`}
               >
                 <ArticleBody
                   html={html}
@@ -320,17 +233,14 @@ export function MarkdownPreview({
                           />
                         </div>
                       )}
-
                       {title && (
                         <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-3xl">
                           {title}
                         </h1>
                       )}
-
                       {excerpt && (
                         <p className="mt-3 text-base leading-relaxed opacity-60">{excerpt}</p>
                       )}
-
                       {(title || excerpt) && content && (
                         <hr className="my-6 border-[var(--blog-separator)]" />
                       )}
@@ -339,12 +249,10 @@ export function MarkdownPreview({
                 />
               </div>
             ) : (
-              /* WeChat Official Account Mode Rendering */
               <div
-                className={`rounded-widget p-4 min-h-full ${
-                  previewDark ? "wechat-preview-dark" : "bg-white"
-                } ${deviceMode === "mobile" ? "!min-h-[640px] px-4 py-5" : ""}`}
+                className={`min-h-full rounded-widget p-4 ${previewDark ? "wechat-preview-dark" : "bg-white"} ${deviceMode === "mobile" ? "!min-h-[640px] px-4 py-5" : ""}`}
               >
+                <style>{WECHAT_THEME_CSS}</style>
                 <div
                   // eslint-disable-next-line react/no-danger -- WeChat preview HTML rendered from local markdown source
                   dangerouslySetInnerHTML={{ __html: wechatPreviewHtml }}

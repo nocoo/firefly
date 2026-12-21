@@ -1,6 +1,5 @@
-import type { NextRequest } from "next/server";
-import { jsonResponse, errorResponse } from "@/lib/api";
-import { getDb, DbError } from "@/lib/db";
+import { jsonResponse, errorResponse, withApi } from "@/lib/api";
+import { getDb } from "@/lib/db";
 import {
   getHumanDetail,
   getSearchDetail,
@@ -8,49 +7,23 @@ import {
   getOtherBotDetail,
 } from "@/data/analytics";
 
-const MIN_DAYS = 1;
-const MAX_DAYS = 365;
-const DEFAULT_DAYS = 30;
-const VALID_TYPES = ["human", "search", "ai", "other"] as const;
-type SourceType = (typeof VALID_TYPES)[number];
+const DETAIL_HANDLERS = {
+  human: getHumanDetail,
+  search: getSearchDetail,
+  ai: getAiBotDetail,
+  other: getOtherBotDetail,
+};
+const VALID_TYPES = Object.keys(DETAIL_HANDLERS) as (keyof typeof DETAIL_HANDLERS)[];
 
-/**
- * GET /api/analytics/source — Source detail endpoint.
- * Returns per-source detail data for the analytics dashboard tabs.
- * Protected by proxy (requires admin auth).
- *
- * Query params:
- *   type=human|search|ai|other (required)
- *   days=30 (default) — time range in days (1-365)
- */
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = request.nextUrl;
-    const type = searchParams.get("type") as SourceType | null;
-
-    if (!type || !VALID_TYPES.includes(type)) {
+export const GET = withApi(
+  async (request) => {
+    const type = request.nextUrl.searchParams.get("type") as keyof typeof DETAIL_HANDLERS | null;
+    if (!type || !(type in DETAIL_HANDLERS)) {
       return errorResponse(`Invalid type. Must be one of: ${VALID_TYPES.join(", ")}`, 400);
     }
-
-    const raw = parseInt(searchParams.get("days") ?? "", 10);
-    const days = Number.isNaN(raw) ? DEFAULT_DAYS : Math.min(Math.max(raw, MIN_DAYS), MAX_DAYS);
-
-    const db = getDb();
-
-    const detailFn = {
-      human: getHumanDetail,
-      search: getSearchDetail,
-      ai: getAiBotDetail,
-      other: getOtherBotDetail,
-    }[type];
-
-    const detail = await detailFn(db, days);
-    return jsonResponse(detail);
-  } catch (err) {
-    console.error("Analytics source API error:", err);
-    if (err instanceof DbError) {
-      return errorResponse(err.message, err.status ?? 500);
-    }
-    return errorResponse("Failed to fetch source detail", 500);
-  }
-}
+    const raw = parseInt(request.nextUrl.searchParams.get("days") ?? "", 10);
+    const days = Number.isNaN(raw) ? 30 : Math.min(Math.max(raw, 1), 365);
+    return jsonResponse(await DETAIL_HANDLERS[type](getDb(), days));
+  },
+  { logLabel: "Analytics source API error", fallbackMessage: "Failed to fetch source detail" },
+);

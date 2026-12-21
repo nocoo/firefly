@@ -1,47 +1,11 @@
 "use client";
 
+import { type RefObject, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { Clock, FileText, Menu, Moon, PanelLeft, Search, Sun, X } from "@nocoo/basalt/icons";
+import { useTheme } from "next-themes";
 import { JournalBrand } from "./journal-brand";
-import { JournalSurfaces } from "./journal-surfaces";
-import { JournalThemeToggle } from "./journal-theme-toggle";
-
-type HeaderIconName = "panel-left" | "menu" | "close" | "file-text" | "clock" | "search";
-
-function HeaderIcon({ name, className = "" }: { name: HeaderIconName; className?: string }) {
-  return (
-    <svg
-      className={className ? `icon ${className}` : "icon"}
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === "panel-left" ? (
-        <>
-          <rect width="18" height="18" x="3" y="3" rx="2" />
-          <path d="M9 3v18" />
-        </>
-      ) : name === "menu" ? (
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      ) : name === "close" ? (
-        <path d="m6 6 12 12M6 18 18 6" />
-      ) : name === "file-text" ? (
-        <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z M14 2v5a1 1 0 0 0 1 1h5 M10 9H8 M16 13H8 M16 17H8" />
-      ) : name === "clock" ? (
-        <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2" />
-      ) : (
-        <path d="m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0" />
-      )}
-    </svg>
-  );
-}
 
 interface SidebarToggleProps {
   open: boolean;
@@ -49,19 +13,19 @@ interface SidebarToggleProps {
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
-interface JournalHeaderProps {
-  siteName: string;
-  headerRef?: RefObject<HTMLElement | null>;
-  sidebarToggle?: SidebarToggleProps;
-  mainInert?: boolean;
-  onMenuOpen?: () => void;
-}
+const isDev = process.env.NODE_ENV === "development";
+const SURFACES = [
+  ["play", "主页", isDev ? "https://lizheng-me.dev.hexly.ai/zh/" : "https://lizheng.me/zh/"],
+  ["blog", "博客", "/"],
+  ["resume", "简历", isDev ? "https://lizheng-dev.dev.hexly.ai/zh/" : "https://lizheng.dev/zh/"],
+  ["portfolio", "作品集", isDev ? "https://index.dev.hexly.ai/" : "https://hexly.ai/"],
+] as const;
 
-const VIEW_ITEMS: { id: string; href: string; icon: HeaderIconName; label: string }[] = [
-  { id: "posts", href: "/", icon: "file-text", label: "文章" },
-  { id: "archive", href: "/archive", icon: "clock", label: "归档" },
-  { id: "search", href: "/search", icon: "search", label: "搜索" },
-];
+const VIEW_ITEMS = [
+  ["posts", "/", FileText, "文章"],
+  ["archive", "/archive", Clock, "归档"],
+  ["search", "/search", Search, "搜索"],
+] as const;
 
 export function JournalHeader({
   siteName,
@@ -69,8 +33,15 @@ export function JournalHeader({
   sidebarToggle,
   mainInert = false,
   onMenuOpen,
-}: JournalHeaderProps) {
+}: {
+  siteName: string;
+  headerRef?: RefObject<HTMLElement | null>;
+  sidebarToggle?: SidebarToggleProps;
+  mainInert?: boolean;
+  onMenuOpen?: () => void;
+}) {
   const pathname = usePathname() ?? "/";
+  const { resolvedTheme, setTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [trackedPath, setTrackedPath] = useState(pathname);
   const localHeaderRef = useRef<HTMLElement | null>(null);
@@ -80,14 +51,7 @@ export function JournalHeader({
     setTrackedPath(pathname);
     if (menuOpen) setMenuOpen(false);
   }
-  if (sidebarToggle?.open && menuOpen) {
-    setMenuOpen(false);
-  }
-
-  const setHeaderNode = (node: HTMLElement | null) => {
-    localHeaderRef.current = node;
-    if (headerRef) headerRef.current = node;
-  };
+  if (sidebarToggle?.open && menuOpen) setMenuOpen(false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -97,13 +61,11 @@ export function JournalHeader({
       menuButtonRef.current?.focus();
     };
     const onPointer = (e: PointerEvent) => {
-      if (e.target instanceof Node && localHeaderRef.current?.contains(e.target)) return;
-      setMenuOpen(false);
+      if (!(e.target instanceof Node && localHeaderRef.current?.contains(e.target)))
+        setMenuOpen(false);
     };
     const desktop = window.matchMedia("(min-width: 1001px)");
-    const onResize = () => {
-      if (desktop.matches) setMenuOpen(false);
-    };
+    const onResize = () => desktop.matches && setMenuOpen(false);
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
     desktop.addEventListener("change", onResize);
@@ -119,19 +81,18 @@ export function JournalHeader({
     : pathname.startsWith("/search")
       ? "search"
       : "posts";
-
-  const toggleMenu = () => {
-    setMenuOpen((prev) => {
-      const next = !prev;
-      if (next) onMenuOpen?.();
-      return next;
-    });
-  };
-
   const sidebarLabel = sidebarToggle?.open ? "关闭侧边栏" : "打开侧边栏";
+  const isDark = resolvedTheme === "dark";
+  const themeLabel = isDark ? "主题：深色；切换为浅色" : "主题：浅色；切换为深色";
 
   return (
-    <header ref={setHeaderNode} className="blog-topbar">
+    <header
+      ref={(node) => {
+        localHeaderRef.current = node;
+        if (headerRef) headerRef.current = node;
+      }}
+      className="blog-topbar"
+    >
       <div className="blog-topbar-bar">
         <div className="blog-topbar-inner">
           <div className="journal-topbar-lead">
@@ -146,7 +107,11 @@ export function JournalHeader({
                 aria-controls="blog-sidebar"
                 onClick={sidebarToggle.onToggle}
               >
-                <HeaderIcon name={sidebarToggle.open ? "close" : "panel-left"} />
+                {sidebarToggle.open ? (
+                  <X className="icon" strokeWidth={1.6} aria-hidden="true" />
+                ) : (
+                  <PanelLeft className="icon" strokeWidth={1.6} aria-hidden="true" />
+                )}
               </button>
             )}
             <div className="journal-topbar-brand" inert={mainInert || undefined}>
@@ -167,25 +132,55 @@ export function JournalHeader({
             inert={mainInert || undefined}
           >
             <nav className="journal-view-links" aria-label="主要导航">
-              {VIEW_ITEMS.map((item) => (
+              {VIEW_ITEMS.map(([id, href, Icon, label]) => (
                 <Link
-                  key={item.id}
-                  href={item.href}
+                  key={id}
+                  href={href}
                   prefetch={false}
-                  aria-current={activeView === item.id ? "page" : undefined}
-                  title={item.label}
+                  aria-current={activeView === id ? "page" : undefined}
+                  title={label}
                   onClick={() => setMenuOpen(false)}
                 >
-                  <HeaderIcon name={item.icon} />
-                  <span>{item.label}</span>
+                  <Icon className="icon" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{label}</span>
                 </Link>
               ))}
             </nav>
-            <JournalSurfaces inert={mainInert} onSelect={() => setMenuOpen(false)} />
+            <nav className="journal-surfaces" aria-label="访问面" inert={mainInert || undefined}>
+              {SURFACES.map(([id, name, href]) =>
+                id === "blog" ? (
+                  <Link
+                    key={id}
+                    href={href}
+                    prefetch={false}
+                    data-surface-link={id}
+                    aria-current="true"
+                    lang="zh-CN"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {name}
+                  </Link>
+                ) : (
+                  <a key={id} href={href} data-surface-link={id} lang="zh-CN">
+                    {name}
+                  </a>
+                ),
+              )}
+            </nav>
           </div>
 
           <div className="blog-topbar-end" inert={mainInert || undefined}>
-            <JournalThemeToggle />
+            <button
+              type="button"
+              className="journal-icon-toggle journal-theme-toggle"
+              aria-label={themeLabel}
+              title={themeLabel}
+              suppressHydrationWarning
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+            >
+              <Sun className="theme-sun" strokeWidth={1.6} aria-hidden="true" />
+              <Moon className="theme-moon" strokeWidth={1.6} aria-hidden="true" />
+            </button>
             <button
               ref={menuButtonRef}
               type="button"
@@ -194,10 +189,15 @@ export function JournalHeader({
               aria-controls="mobile-nav-drawer"
               aria-label="导航菜单"
               title="导航菜单"
-              onClick={toggleMenu}
+              onClick={() =>
+                setMenuOpen((prev) => {
+                  if (!prev) onMenuOpen?.();
+                  return !prev;
+                })
+              }
             >
-              <HeaderIcon name="menu" className="menu-icon-bars" />
-              <HeaderIcon name="close" className="menu-icon-close" />
+              <Menu className="icon menu-icon-bars" strokeWidth={1.6} aria-hidden="true" />
+              <X className="icon menu-icon-close" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
         </div>
