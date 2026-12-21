@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import type { Db } from "@/lib/db";
 import type { PostWithAgent } from "@/models/types";
 
