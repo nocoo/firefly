@@ -49,7 +49,7 @@
     "cheerio": "1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "juice": "12.2.8",
+    "juice": "12.2.9",
     "marked": "18.4.2",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
