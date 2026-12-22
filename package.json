@@ -88,6 +88,7 @@
     "marked": "18.4.1",
     "cross-spawn": "^7.1.0",
     "tailwind-merge": "3.7.3",
-    "css-what": ">=8.1.0"
+    "css-what": ">=8.1.0",
+    "parse5": "^8.1.1"
   }
 }
