@@ -18,3 +18,5 @@ src/**/*.test.ts
 **/*.key
 **/node_modules
 **/.cloudflare
+!patches
+!patches/**
