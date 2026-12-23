@@ -1,6 +1,8 @@
 **
 !package.json
 !bun.lock
+!patches/
+!patches/**
 !next.config.ts
 !tsconfig.json
 !postcss.config.mjs
@@ -18,5 +20,3 @@ src/**/*.test.ts
 **/*.key
 **/node_modules
 **/.cloudflare
-!patches
-!patches/**
