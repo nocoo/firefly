@@ -69,6 +69,8 @@ describe("production container", () => {
     expect(rules.filter((rule) => rule.startsWith("!"))).toEqual([
       "!package.json",
       "!bun.lock",
+      "!patches/",
+      "!patches/**",
       "!next.config.ts",
       "!tsconfig.json",
       "!postcss.config.mjs",
