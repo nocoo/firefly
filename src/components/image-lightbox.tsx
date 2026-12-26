@@ -39,19 +39,19 @@ export function ImageLightbox({
         >
           <div
             className={`flex flex-1 items-center justify-center p-4 ${
-              hasPanel ? "bg-zinc-950/20 md:min-w-[400px]" : ""
+              hasPanel ? "bg-basalt-well md:min-w-96" : ""
             }`}
           >
             {previewContent ?? (
               <img
                 src={src}
                 alt={alt ?? ""}
-                className="max-h-[60vh] max-w-full rounded object-contain md:max-h-[80vh]"
+                className="max-h-[60vh] max-w-full rounded-basalt-sm object-contain md:max-h-[80vh]"
               />
             )}
           </div>
           {children ? (
-            <div className="flex w-full flex-col gap-4 border-t border-basalt-border p-5 md:w-72 md:border-t-0 md:border-l">
+            <div className="flex w-full flex-col gap-4 border-t border-basalt-border p-4 md:w-72 md:border-t-0 md:border-l">
               {children}
             </div>
           ) : null}

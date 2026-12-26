@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { chartTooltipContentStyle } from "@nocoo/basalt/components/chart";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
+import { Skeleton } from "@nocoo/basalt/components/skeleton";
 import { Activity, Clock, Cpu, HardDrive } from "@nocoo/basalt/icons";
 import {
   Area,
@@ -36,12 +39,7 @@ export interface SystemStats {
 }
 
 const COLORS = ["hsl(var(--basalt-chart-1))", "hsl(var(--basalt-chart-2))"] as const;
-const TOOLTIP_STYLE = {
-  backgroundColor: "hsl(var(--basalt-card))",
-  border: "1px solid hsl(var(--basalt-border))",
-  borderRadius: "6px",
-  fontSize: "12px",
-};
+const TOOLTIP_STYLE = chartTooltipContentStyle();
 
 export function formatMemoryMB(mb: number): { value: string; unit: string } {
   return mb >= 1024
@@ -187,9 +185,9 @@ export function MemoryHistoryChart({
           [COLORS[0], isFull ? "堆内存" : "Heap Used", false],
           [COLORS[1], isFull ? "RSS（总内存）" : "RSS (Total)", !isFull],
         ].map(([color, label, dim]) => (
-          <span key={label as string} className="flex items-center gap-1.5">
+          <span key={label as string} className="flex items-center gap-2">
             <span
-              className={`${isFull ? "h-3 w-3 rounded-full" : "h-2 w-4 rounded"}${dim ? " opacity-60" : ""}`}
+              className={`${isFull ? "h-3 w-3 rounded-full" : "h-2 w-4 rounded-basalt-xs"}${dim ? " opacity-60" : ""}`}
               style={{ backgroundColor: color as string }}
             />
             {label as string}
@@ -205,16 +203,16 @@ export function SystemMemoryCard() {
 
   if (loading || error || !stats) {
     return (
-      <div className="rounded-widget bg-basalt-secondary p-6 ring-1 ring-basalt-border/80 shadow-basalt-card">
+      <LayerCard>
         {loading ? (
-          <div className="animate-pulse space-y-4">
-            <div className="h-4 w-32 rounded bg-basalt-muted" />
-            <div className="h-32 rounded bg-basalt-muted" />
+          <div className="space-y-4">
+            <Skeleton height={16} width="40%" />
+            <Skeleton height={128} />
           </div>
         ) : (
           <p className="text-sm text-basalt-muted-foreground">{error ?? "No data"}</p>
         )}
-      </div>
+      </LayerCard>
     );
   }
 
@@ -248,14 +246,14 @@ export function SystemMemoryCard() {
   ];
 
   return (
-    <div className="rounded-widget bg-basalt-secondary ring-1 ring-basalt-border/80 shadow-basalt-card">
-      <div className="border-b border-basalt-border/50 px-4 py-3">
-        <h3 className="flex items-center gap-2 text-sm font-medium text-basalt-foreground">
-          <Activity className="h-4 w-4" />
+    <LayerCard>
+      <LayerCard.Header divided>
+        <LayerCard.Title className="flex items-center gap-2">
+          <Activity className="h-4 w-4 text-basalt-muted-foreground" />
           系统内存
-        </h3>
-      </div>
-      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+        </LayerCard.Title>
+      </LayerCard.Header>
+      <LayerCard.Body className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cells.map(({ icon: Icon, label, value, unit, sub }) => (
           <div key={label} className="space-y-1">
             <div className="flex items-center gap-1 truncate text-xs text-basalt-muted-foreground">
@@ -270,17 +268,17 @@ export function SystemMemoryCard() {
                 </span>
               )}
             </div>
-            <div className="truncate text-[11px] text-basalt-muted-foreground sm:text-xs">
+            <div className="truncate text-basalt-xs text-basalt-muted-foreground sm:text-xs">
               {sub}
             </div>
           </div>
         ))}
-      </div>
+      </LayerCard.Body>
       {history.length > 1 && (
-        <div className="border-t border-basalt-border/50 px-4 py-3">
+        <LayerCard.Well>
           <MemoryHistoryChart history={history} variant="compact" />
-        </div>
+        </LayerCard.Well>
       )}
-    </div>
+    </LayerCard>
   );
 }

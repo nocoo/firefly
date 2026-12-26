@@ -28,6 +28,11 @@
   --blog-code-bg: #1c1d22;
 }
 
+.wechat-preview-light {
+  background-color: #ffffff;
+  color: #1a1a1a;
+}
+
 .wechat-preview-dark,
 .wechat-preview-dark #bm-md {
   background-color: #1a1a1a !important;

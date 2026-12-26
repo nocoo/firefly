@@ -35,10 +35,10 @@ import {
   Users,
   type LucideIcon,
 } from "@nocoo/basalt/icons";
+import { Badge } from "@nocoo/basalt/components/badge";
 import { filterCommandsByQuery } from "@/lib/command-filter";
 import { sanitizeSnippet } from "@/lib/sanitize-snippet";
-import { STATUS_COLORS } from "@/lib/status-colors";
-import { cn } from "@/lib/utils";
+import { STATUS_TONES } from "@/lib/status-colors";
 import type { PostStatus, PostWithCategory } from "@/models/types";
 import { POST_STATUS_LABELS } from "./post-form-helpers";
 
@@ -232,14 +232,9 @@ export function CommandPalette() {
               >
                 <div className="flex items-center gap-2">
                   <span className="flex-1 truncate text-sm font-medium">{post.title}</span>
-                  <span
-                    className={cn(
-                      "inline-flex shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium leading-none",
-                      STATUS_COLORS[post.status as PostStatus] ?? "",
-                    )}
-                  >
+                  <Badge tone={STATUS_TONES[post.status as PostStatus] ?? "neutral"}>
                     {POST_STATUS_LABELS[post.status as PostStatus] ?? post.status}
-                  </span>
+                  </Badge>
                 </div>
                 {(post.category_name || snippets[post.id]) && (
                   <div className="flex items-center gap-2 text-xs text-basalt-muted-foreground">
@@ -247,7 +242,7 @@ export function CommandPalette() {
                     {post.category_name && snippets[post.id] && <span aria-hidden="true">·</span>}
                     {snippets[post.id] && (
                       <span
-                        className="flex-1 truncate [&>mark]:bg-yellow-200 [&>mark]:text-yellow-900 dark:[&>mark]:bg-yellow-800/40 dark:[&>mark]:text-yellow-200"
+                        className="flex-1 truncate [&>mark]:bg-basalt-warning-tint [&>mark]:text-basalt-warning"
                         // eslint-disable-next-line react/no-danger -- search snippet sanitized via sanitizeSnippet()
                         dangerouslySetInnerHTML={{ __html: sanitizeSnippet(snippets[post.id]) }}
                       />

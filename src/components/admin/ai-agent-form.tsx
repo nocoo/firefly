@@ -157,7 +157,7 @@ export function AiAgentForm({
             </Field>
             {!isNew && agent && (
               <Field label="Author ID" hint="通过 MCP 创建文章时，在 author_id 字段使用此 ID">
-                <div className="rounded-md border border-basalt-border bg-basalt-secondary px-3 py-2">
+                <div className="rounded-basalt-md border border-basalt-border bg-basalt-card px-3 py-2">
                   <code className="select-all font-mono text-xs text-basalt-foreground">
                     {agent.id}
                   </code>

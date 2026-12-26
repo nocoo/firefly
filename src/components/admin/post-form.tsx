@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Banner } from "@nocoo/basalt/components/banner";
 import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog, useConfirm } from "@nocoo/basalt/components/confirm-dialog";
 import { Field } from "@nocoo/basalt/components/field";
@@ -219,11 +220,7 @@ export function PostForm({
       />
       <div className="flex gap-6">
         <form onSubmit={handleSubmit} className="w-full space-y-6 lg:w-1/2 lg:min-w-0">
-          {error && (
-            <div className="rounded-widget border border-basalt-destructive/50 bg-basalt-destructive/10 px-4 py-3 text-sm text-basalt-destructive">
-              {error}
-            </div>
-          )}
+          {error && <Banner tone="danger">{error}</Banner>}
           <Field
             htmlFor="title"
             label="标题"
@@ -319,7 +316,7 @@ export function PostForm({
           <ConfirmDialog {...dialogProps} />
         </form>
 
-        <div className="sticky top-0 hidden h-[calc(100vh-var(--header-height)-12px-40px)] w-1/2 min-w-0 overflow-y-auto rounded-widget border border-basalt-border lg:block">
+        <div className="sticky top-0 hidden h-[calc(100vh-var(--header-height)-12px-40px)] w-1/2 min-w-0 overflow-y-auto rounded-basalt-lg border border-basalt-border lg:block">
           <MarkdownPreview
             title={title}
             excerpt={excerpt}

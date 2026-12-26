@@ -149,6 +149,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
               breadcrumbsLabel="面包屑导航"
               breadcrumbs={breadcrumbs}
               title={title}
+              titleAs="span"
               actions={
                 <>
                   <ProjectLinks

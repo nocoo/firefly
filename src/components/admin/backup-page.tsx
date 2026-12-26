@@ -1,6 +1,7 @@
 "use client";
 
 import { type ChangeEvent, useState } from "react";
+import { Badge } from "@nocoo/basalt/components/badge";
 import { Button } from "@nocoo/basalt/components/button";
 import { ClipboardText } from "@nocoo/basalt/components/clipboard-text";
 import { Field } from "@nocoo/basalt/components/field";
@@ -23,9 +24,6 @@ interface BackupConfig {
 type Busy = "save" | "test" | "push" | "history" | "pull";
 
 const MUTED = "text-basalt-muted-foreground";
-const BADGE_CLS = "shrink-0 rounded px-1.5 py-0.5 text-xs font-medium";
-const BADGE_PROD = "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
-const BADGE_OTHER = "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400";
 const URL_PH = "https://example.com/api/webhook/...";
 const ICON_SM = "h-3.5 w-3.5";
 
@@ -163,9 +161,7 @@ export function BackupPage(p: {
       {history.recent_backups.map((e) => (
         <div key={e.id} className="flex items-center justify-between py-2 text-sm">
           <div className="flex min-w-0 items-center gap-3">
-            <span className={`${BADGE_CLS} ${e.environment === "prod" ? BADGE_PROD : BADGE_OTHER}`}>
-              {e.environment}
-            </span>
+            <Badge tone={e.environment === "prod" ? "success" : "warning"}>{e.environment}</Badge>
             <span className={`truncate font-mono text-xs ${MUTED}`}>{e.tag}</span>
           </div>
           <div className={`flex shrink-0 items-center gap-4 text-xs ${MUTED}`}>
@@ -191,11 +187,23 @@ export function BackupPage(p: {
           <div className={`text-xs ${MUTED}`}>Key: {config.maskedApiKey}</div>
         </div>
         <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="sm" onClick={openEdit}>
-            <Pencil className={ICON_SM} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={openEdit}
+            aria-label="编辑备份配置"
+            title="编辑"
+          >
+            <Pencil aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="sm" onClick={onDelete}>
-            <Trash2 className={`${ICON_SM} text-red-500`} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onDelete}
+            aria-label="删除备份配置"
+            title="删除"
+          >
+            <Trash2 className="text-basalt-danger" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -208,12 +216,12 @@ export function BackupPage(p: {
         </Button>
       </div>
       {message && (
-        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-destructive"}`}>
+        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-danger"}`}>
           {message.text}
         </p>
       )}
       {req && (
-        <div className="space-y-1 rounded-md bg-basalt-muted/50 p-3 font-mono text-xs">
+        <div className="space-y-1 rounded-basalt-md bg-basalt-well p-3 font-mono text-xs">
           <div>Tag: {req.tag}</div>
           <div>File: {req.fileName}</div>
           <div>Size: {formatFileSize(req.fileSizeBytes)}</div>
@@ -237,12 +245,12 @@ export function BackupPage(p: {
   const pullBody = pullKey ? (
     <div className="space-y-4">
       {pullPairs.map(([label, text]) => (
-        <div key={label} className="space-y-1.5">
+        <div key={label} className="space-y-2">
           <span className={`block text-xs font-medium ${MUTED}`}>{label}</span>
           <ClipboardText text={text} copyLabel={`复制 ${label}`} />
         </div>
       ))}
-      <div className={`rounded-md bg-basalt-muted/50 p-3 font-mono text-xs ${MUTED}`}>
+      <div className={`rounded-basalt-md bg-basalt-well p-3 font-mono text-xs ${MUTED}`}>
         <div>curl -X POST {pullUrl} \</div>
         <div className="pl-4">-H &quot;X-Webhook-Key: {pullKey}&quot;</div>
       </div>
@@ -250,8 +258,12 @@ export function BackupPage(p: {
         <Button {...pullBtn} variant="outline" icon={<RefreshCw />} onClick={pullPost}>
           重新生成
         </Button>
-        <Button {...pullBtn} variant="ghost" onClick={pullDel}>
-          <Trash2 className={`mr-1.5 ${ICON_SM} text-red-500`} />
+        <Button
+          {...pullBtn}
+          variant="ghost"
+          icon={<Trash2 className="text-basalt-danger" />}
+          onClick={pullDel}
+        >
           撤销
         </Button>
       </div>
@@ -270,20 +282,20 @@ export function BackupPage(p: {
         backHref="/admin"
         backLabel="返回管理"
       />
-      <LayerCard padding="lg">
+      <LayerCard>
         <LayerCard.Header>
           <LayerCard.Title className="flex items-center gap-2">
-            <CloudUpload className="h-5 w-5 text-purple-500" />
+            <CloudUpload className="h-5 w-5 text-basalt-muted-foreground" />
             远程备份
           </LayerCard.Title>
           <LayerCard.Description>将博客数据推送至 Backy 远程备份服务。</LayerCard.Description>
         </LayerCard.Header>
         <LayerCard.Body className="space-y-4">{edit ? editForm : statusView}</LayerCard.Body>
       </LayerCard>
-      <LayerCard padding="lg">
+      <LayerCard>
         <LayerCard.Header>
           <LayerCard.Title className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-yellow-500" />
+            <KeyRound className="h-5 w-5 text-basalt-muted-foreground" />
             拉取 Webhook
           </LayerCard.Title>
           <LayerCard.Description>生成凭证供 Backy 定时拉取触发备份推送。</LayerCard.Description>

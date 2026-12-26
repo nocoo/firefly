@@ -39,7 +39,7 @@ export function FilterSelect({
   options,
   emptyLabel,
   disabled,
-  className = "w-[8.5rem]",
+  className = "w-36",
   ariaLabel,
 }: {
   value: string;

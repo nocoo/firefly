@@ -138,7 +138,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
   return (
     <div className="flex h-full flex-col bg-basalt-muted/20">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-basalt-border bg-basalt-card px-3 py-2 text-sm">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <SegmentControl
             aria-label="预览设备"
             value={deviceMode}
@@ -152,7 +152,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
             options={PLATFORM_OPTIONS}
           />
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant={isWechat ? "secondary" : "outline"}
@@ -165,7 +165,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
             }
           >
             {isCopied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Check className="h-3.5 w-3.5 text-basalt-success" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -179,7 +179,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
           </Button>
           <Button
             size="icon-sm"
-            variant="outline"
+            variant="ghost"
             onClick={() => setPreviewDark((d) => !d)}
             aria-label={previewDark ? "切换为浅色" : "切换为深色"}
             title={previewDark ? "切换为浅色" : "切换为深色"}
@@ -202,13 +202,13 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
           <div
             className={`w-full transition-all duration-200 ${
               deviceMode === "mobile"
-                ? "my-auto max-w-[390px] overflow-hidden rounded-2xl border border-basalt-border shadow-lg"
+                ? "my-auto max-w-sm overflow-hidden rounded-basalt-xl border border-basalt-border shadow-basalt-floating"
                 : "max-w-none"
             }`}
           >
             {!isWechat ? (
               <div
-                className={`blog-preview-theme ${previewDark ? "blog-preview-dark dark" : ""} ${deviceMode === "mobile" ? "!min-h-[640px] px-5 py-6" : ""}`}
+                className={`blog-preview-theme ${previewDark ? "blog-preview-dark dark" : ""} ${deviceMode === "mobile" ? "!min-h-160 px-6 py-6" : ""}`}
               >
                 <ArticleBody
                   html={html}
@@ -225,7 +225,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
                   header={
                     <>
                       {featuredImage && (
-                        <div className="mb-8 overflow-hidden rounded-widget">
+                        <div className="mb-8 overflow-hidden rounded-basalt-md">
                           <img
                             src={featuredImage}
                             alt={title || "封面图片"}
@@ -250,7 +250,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
               </div>
             ) : (
               <div
-                className={`min-h-full rounded-widget p-4 ${previewDark ? "wechat-preview-dark" : "bg-white"} ${deviceMode === "mobile" ? "!min-h-[640px] px-4 py-5" : ""}`}
+                className={`min-h-full rounded-basalt-md p-4 ${previewDark ? "wechat-preview-dark" : "wechat-preview-light"} ${deviceMode === "mobile" ? "!min-h-160 px-4 py-6" : ""}`}
               >
                 <style>{WECHAT_THEME_CSS}</style>
                 <div

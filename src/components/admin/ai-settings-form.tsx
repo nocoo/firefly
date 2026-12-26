@@ -165,7 +165,7 @@ export function AiSettingsForm({ settings, providers }: AiSettingsFormProps) {
         <LayerCard.Header>
           <LayerCard.Title>服务商 &amp; 模型</LayerCard.Title>
         </LayerCard.Header>
-        <LayerCard.Body className="space-y-5">
+        <LayerCard.Body className="space-y-4">
           <Field
             htmlFor="ai-provider"
             label="AI 服务商"
@@ -235,7 +235,7 @@ export function AiSettingsForm({ settings, providers }: AiSettingsFormProps) {
           <LayerCard.Header>
             <LayerCard.Title>自定义服务商</LayerCard.Title>
           </LayerCard.Header>
-          <LayerCard.Body className="space-y-5">
+          <LayerCard.Body className="space-y-4">
             <Field label="Base URL" hint="自定义服务商的 API 端点。">
               <Input
                 type="url"
@@ -275,7 +275,7 @@ export function AiSettingsForm({ settings, providers }: AiSettingsFormProps) {
       )}
 
       {message && (
-        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-destructive"}`}>
+        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-danger"}`}>
           {message.text}
         </p>
       )}

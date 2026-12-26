@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartTooltip } from "@nocoo/basalt/components/chart";
 import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import type { AnalyticsDailyTrend } from "@/models/analytics-types";
 import { CHART_MARGIN, SOURCE_COLORS, formatDateLabel, formatNumber } from "./chart-helpers";
@@ -24,7 +25,7 @@ function TrafficTooltip({
   if (!active || !payload?.length) return null;
   const total = payload.reduce((sum, e) => sum + e.value, 0);
   return (
-    <div className="rounded-widget border border-basalt-border bg-basalt-popover p-2.5 shadow-sm">
+    <ChartTooltip>
       <p className="mb-1 text-xs font-medium text-basalt-foreground">
         {label ? formatDateLabel(label) : ""}
       </p>
@@ -41,7 +42,7 @@ function TrafficTooltip({
           </span>
         </div>
       ))}
-    </div>
+    </ChartTooltip>
   );
 }
 
@@ -58,13 +59,13 @@ export function TrafficTrend({ daily }: { daily: AnalyticsDailyTrend[] }) {
     <Panel title="流量趋势">
       <div className="mb-3 flex items-center gap-4">
         {SERIES.map(([key, , legend, , color]) => (
-          <div key={key} className="flex items-center gap-1.5">
+          <div key={key} className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full" style={{ background: color }} />
             <span className="text-xs text-basalt-muted-foreground">{legend}</span>
           </div>
         ))}
       </div>
-      <div className="h-[260px] md:h-[300px]">
+      <div className="h-64 md:h-72">
         <DashboardResponsiveContainer width="100%" height="100%">
           <AreaChart data={daily} margin={CHART_MARGIN}>
             <defs>

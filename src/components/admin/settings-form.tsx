@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@nocoo/basalt/components/button";
+import { Button, LinkButton } from "@nocoo/basalt/components/button";
 import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
@@ -72,7 +72,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         <LayerCard.Header>
           <LayerCard.Title>显示设置</LayerCard.Title>
         </LayerCard.Header>
-        <LayerCard.Body className="space-y-5">
+        <LayerCard.Body className="space-y-4">
           <Field label="每页文章数" hint="每页显示的文章数量（1–100）。">
             <Input
               type="number"
@@ -80,7 +80,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
               max={100}
               value={postsPerPage}
               onChange={(e) => setPostsPerPage(e.target.value)}
-              className="max-w-[120px]"
+              className="max-w-32"
             />
           </Field>
           <Field
@@ -88,6 +88,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
             hint="博客正文的排版风格。苹方：全苹方（默认）；经典：宋体正文 + 楷体标题；衬线：全宋体；无衬线：全黑体。"
           >
             <SegmentControl
+              appearance="surface"
               options={[
                 { value: "pingfang", label: "苹方" },
                 { value: "classic", label: "经典" },
@@ -108,6 +109,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         <LayerCard.Body>
           <Field label="评论功能" hint="全局评论开关。关闭后所有文章的评论区都将隐藏。">
             <SegmentControl
+              appearance="surface"
               options={[
                 { value: "on", label: "开启" },
                 { value: "off", label: "关闭" },
@@ -132,22 +134,24 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
             return (
               <div
                 key={path}
-                className="flex items-center gap-2 rounded-widget border border-basalt-border bg-basalt-secondary px-3 py-2"
+                className="flex items-center gap-2 rounded-basalt-md border border-basalt-border bg-basalt-card px-3 py-2"
               >
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-basalt-foreground">
                   {fullUrl}
                 </span>
                 <span className="shrink-0 text-xs text-basalt-muted-foreground">{label}</span>
                 <CopyButton text={fullUrl} variant="ghost" title="复制链接" />
-                <a
+                <LinkButton
                   href={fullUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 text-basalt-muted-foreground transition-colors hover:text-basalt-foreground"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={`打开 ${label}`}
+                  title={`打开 ${label}`}
                 >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
+                  <ExternalLink aria-hidden="true" />
+                </LinkButton>
               </div>
             );
           })}
@@ -156,7 +160,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
 
       {message && (
         <p
-          className={`text-sm ${message.type === "success" ? "text-basalt-success" : "text-basalt-destructive"}`}
+          className={`text-sm ${message.type === "success" ? "text-basalt-success" : "text-basalt-danger"}`}
         >
           {message.text}
         </p>

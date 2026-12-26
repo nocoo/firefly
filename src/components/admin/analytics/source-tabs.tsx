@@ -1,5 +1,6 @@
 "use client";
 
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import type {
   AiBotDetailResponse,
   AnalyticsOverview,
@@ -39,24 +40,25 @@ export function OverviewCards({ overview, days }: { overview: AnalyticsOverview;
           const value = overview[valueKey];
           const d = formatDelta(overview[deltaKey], value);
           return (
-            <div
+            <LayerCard
               key={valueKey}
-              className="animate-fade-up rounded-widget bg-basalt-secondary p-3 ring-1 ring-basalt-border/80 shadow-basalt-card"
+              padding="sm"
+              className="animate-fade-up"
               style={{ animationDelay: `${i * 60}ms` }}
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs text-basalt-muted-foreground">{label}</p>
                 <p
-                  className={`text-xs tabular-nums ${d.positive === null ? "text-basalt-muted-foreground" : d.positive ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+                  className={`text-xs tabular-nums ${d.positive === null ? "text-basalt-muted-foreground" : d.positive ? "text-basalt-success" : "text-basalt-danger"}`}
                 >
                   {d.text}
                 </p>
               </div>
-              <p className="mt-0.5 font-display text-lg font-semibold tabular-nums text-basalt-foreground">
+              <p className="mt-1 font-display text-lg font-semibold tabular-nums text-basalt-foreground">
                 {formatNumber(value)}
               </p>
               <p className="text-2xs text-basalt-muted-foreground/60">{`较前 ${days} 天`}</p>
-            </div>
+            </LayerCard>
           );
         })}
       </div>
@@ -67,12 +69,12 @@ export function OverviewCards({ overview, days }: { overview: AnalyticsOverview;
 function HumanTab({ data }: { data: HumanDetailResponse }) {
   return (
     <div className="space-y-4">
-      <div className="rounded-widget bg-basalt-secondary p-3 text-center ring-1 ring-basalt-border/80 shadow-basalt-card">
+      <LayerCard padding="sm" className="text-center">
         <span className="text-sm text-basalt-muted-foreground">近 24 小时:</span>{" "}
         <span className="font-display text-lg font-semibold tabular-nums">
           {formatNumber(data.recent24h)}
         </span>
-      </div>
+      </LayerCard>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="热门页面">
           <RankedTable rows={toPageRows(data.topPages)} nameLabel="页面" />

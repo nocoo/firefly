@@ -25,7 +25,7 @@ export function CopyButton({
   ariaLabel,
   title,
   toastMessage,
-  variant = "outline",
+  variant = "ghost",
   size = label ? "sm" : "icon-sm",
   className,
   onCopy,
@@ -54,7 +54,7 @@ export function CopyButton({
       className={className}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        <Check className="h-3.5 w-3.5 text-basalt-success" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}

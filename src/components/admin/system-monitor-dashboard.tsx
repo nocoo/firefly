@@ -1,6 +1,8 @@
 "use client";
 
+import { Banner } from "@nocoo/basalt/components/banner";
 import { Button } from "@nocoo/basalt/components/button";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Activity, Clock, Cpu, HardDrive, RefreshCw, TrendingUp } from "@nocoo/basalt/icons";
 import { AdminPageSkeleton } from "./loading-skeleton";
 import { AdminPageHeader } from "./page-header";
@@ -12,23 +14,17 @@ import {
   useMemoryStats,
 } from "./system-memory-card";
 
-const STATUS_STYLE = {
-  healthy: {
-    bg: "bg-green-500/10 border-green-500/30",
-    text: "text-green-600 dark:text-green-400",
-  },
-  warning: {
-    bg: "bg-amber-500/10 border-amber-500/30",
-    text: "text-amber-600 dark:text-amber-400",
-  },
-  critical: { bg: "bg-red-500/10 border-red-500/30", text: "text-red-600 dark:text-red-400" },
+const STATUS_TONE = {
+  healthy: "success",
+  warning: "warning",
+  critical: "danger",
 } as const;
 
 function assessMemory(memory: SystemStats["memory"]) {
   const heapPct = (memory.current.heapUsedMB / memory.current.heapTotalMB) * 100;
   const rssGB = memory.current.rssMB / 1024;
   const limitGB = 4;
-  let status: keyof typeof STATUS_STYLE = "healthy";
+  let status: keyof typeof STATUS_TONE = "healthy";
   const messages: string[] = [];
 
   if (heapPct > 85) {
@@ -127,11 +123,11 @@ export function SystemMonitorDashboard() {
   return (
     <div className="space-y-6">
       {header}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ icon: Icon, label, value, subtext, trend }, i) => (
-          <div
+          <LayerCard
             key={label}
-            className="animate-fade-up rounded-widget bg-basalt-secondary p-4 ring-1 ring-basalt-border/80 shadow-basalt-card"
+            className="animate-fade-up"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <div className="flex items-center justify-between">
@@ -149,18 +145,18 @@ export function SystemMonitorDashboard() {
               {value}
             </div>
             <div className="mt-1 text-xs text-basalt-muted-foreground">{subtext}</div>
-          </div>
+          </LayerCard>
         ))}
       </div>
 
-      <div className="rounded-widget bg-basalt-secondary ring-1 ring-basalt-border/80 shadow-basalt-card">
-        <div className="border-b border-basalt-border/50 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-sm font-medium text-basalt-foreground">
-            <Activity className="h-4 w-4" />
+      <LayerCard>
+        <LayerCard.Header divided>
+          <LayerCard.Title className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-basalt-muted-foreground" />
             内存使用趋势（48小时）
-          </h3>
-        </div>
-        <div className="p-6">
+          </LayerCard.Title>
+        </LayerCard.Header>
+        <LayerCard.Body>
           {memory.history.length > 1 ? (
             <MemoryHistoryChart history={memory.history} variant="full" />
           ) : (
@@ -168,23 +164,24 @@ export function SystemMonitorDashboard() {
               {`已采集 ${memory.summary.sampleCount} 个样本`}
             </div>
           )}
-        </div>
-      </div>
+        </LayerCard.Body>
+      </LayerCard>
 
-      <div className={`rounded-widget p-6 ${STATUS_STYLE[status].bg}`}>
-        <h3 className={`flex items-center gap-2 text-sm font-medium ${STATUS_STYLE[status].text}`}>
-          <Activity className="h-4 w-4" />
-          内存评估
-        </h3>
-        <ul className="mt-3 space-y-1.5 text-sm">
-          {messages.map((rec, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-              {rec}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Banner
+        tone={STATUS_TONE[status]}
+        icon={<Activity className="h-4 w-4" />}
+        title="内存评估"
+        description={
+          <ul className="mt-1 space-y-2 text-sm">
+            {messages.map((rec, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                {rec}
+              </li>
+            ))}
+          </ul>
+        }
+      />
     </div>
   );
 }

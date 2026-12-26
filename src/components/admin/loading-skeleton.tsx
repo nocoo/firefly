@@ -33,7 +33,7 @@ export function AdminPageSkeleton({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <LayerCard key={i}>
-              <LayerCard.Body className="space-y-2.5">
+              <LayerCard.Body className="space-y-2">
                 <Skeleton className="h-3" width="48%" />
                 <Skeleton className="h-7" width="38%" />
               </LayerCard.Body>
@@ -41,7 +41,7 @@ export function AdminPageSkeleton({
           ))}
         </div>
         <LayerCard aria-hidden="true">
-          <LayerCard.Body className="space-y-3.5">
+          <LayerCard.Body className="space-y-3">
             {[75, 100, 92, 85, 68].map((w) => (
               <Skeleton key={w} className="h-4" width={`${w}%`} />
             ))}

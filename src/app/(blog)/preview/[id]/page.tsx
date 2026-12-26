@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import { Banner } from "@nocoo/basalt/components/banner";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getPostById, getPostTags } from "@/data/entities/post";
@@ -22,12 +23,12 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <div className="mb-6 rounded-widget border border-yellow-300 bg-yellow-50 px-4 py-2 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
+      <Banner tone="warning" size="sm" className="mb-6">
         Preview Mode — This post is <strong>{post.status}</strong>.{" "}
         <Link href={`/admin/posts/${post.id}/edit`} className="underline hover:no-underline">
           Edit
         </Link>
-      </div>
+      </Banner>
 
       <PostArticle
         post={post}

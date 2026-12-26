@@ -114,7 +114,7 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
     return (
       <div className="space-y-6">
         {pageHeader}
-        <div className="flex items-center justify-center py-20 text-basalt-destructive">
+        <div className="flex items-center justify-center py-20 text-basalt-danger">
           获取分析数据失败
         </div>
       </div>
@@ -164,7 +164,7 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
               {SOURCE_TYPES.map((type) => (
                 <TabsTrigger key={type} value={type} className="flex-1 gap-2">
                   <span>{TAB_LABELS[type]}</span>
-                  <span className="rounded-full bg-basalt-background/50 px-1.5 py-0.5 text-2xs leading-none tabular-nums text-basalt-muted-foreground">
+                  <span className="rounded-basalt-full bg-basalt-background/50 px-2 py-0 text-basalt-xs leading-none tabular-nums text-basalt-muted-foreground">
                     {formatNumber(tabCounts[type])}
                   </span>
                 </TabsTrigger>
@@ -197,21 +197,21 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
           {contentItems.length > 0 && (
             <div className="space-y-2">
               {contentItems.map(([Icon, label, value], i) => (
-                <div
+                <LayerCard
                   key={label}
-                  className="animate-fade-up flex items-center gap-3 rounded-widget bg-basalt-secondary p-4 ring-1 ring-basalt-border/80 shadow-basalt-card"
+                  className="animate-fade-up flex items-center gap-3"
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-basalt-background">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-basalt-md bg-basalt-background">
                     <Icon className="h-4 w-4 text-basalt-muted-foreground" strokeWidth={1.5} />
                   </div>
                   <div>
                     <p className="text-sm text-basalt-muted-foreground">{label}</p>
-                    <p className="font-display text-xl font-semibold text-basalt-foreground">
+                    <p className="font-display text-xl font-semibold tabular-nums text-basalt-foreground">
                       {value}
                     </p>
                   </div>
-                </div>
+                </LayerCard>
               ))}
             </div>
           )}
