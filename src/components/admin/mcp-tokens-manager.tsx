@@ -2,12 +2,15 @@
 
 import { type ChangeEvent, type KeyboardEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@nocoo/basalt/components/badge";
+import { Banner } from "@nocoo/basalt/components/banner";
 import { Button } from "@nocoo/basalt/components/button";
 import { ClipboardText } from "@nocoo/basalt/components/clipboard-text";
-import { CodeBlock } from "@nocoo/basalt/components/code";
+import { Code, CodeBlock } from "@nocoo/basalt/components/code";
 import { ConfirmDialog, useConfirm } from "@nocoo/basalt/components/confirm-dialog";
 import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { SegmentControl } from "@nocoo/basalt/components/segment-control";
 import {
   Select,
@@ -16,9 +19,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nocoo/basalt/components/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@nocoo/basalt/components/table";
 import { toast } from "@nocoo/basalt/components/toast";
 import { Ban, KeyRound, Plus, Shield, ShieldCheck, Terminal, Trash2 } from "@nocoo/basalt/icons";
-import { EmptyState } from "@/components/empty-state";
 import type { McpToken, McpTokenScope } from "@/models/types";
 import { AdminPageHeader } from "./page-header";
 
@@ -30,15 +40,6 @@ const TABS = [
 
 const API = "/api/mcp/tokens";
 const MUTED = "text-basalt-muted-foreground";
-const TD = "px-4 py-3";
-const HEAD_CLS = `border-b border-basalt-border bg-basalt-secondary/50 text-left font-medium ${MUTED}`;
-const ACTION_CLS =
-  "rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-destructive/10 hover:text-basalt-destructive";
-const PURGE_CLS = `inline-flex items-center gap-1.5 text-xs transition-colors hover:text-basalt-destructive ${MUTED}`;
-const ROW_CLS =
-  "border-b border-basalt-border transition-colors last:border-0 hover:bg-basalt-accent/50";
-const CODE_CLS = "rounded bg-basalt-secondary px-1.5 py-0.5 font-mono text-xs";
-const CLOSE_CLS = "underline hover:text-basalt-foreground";
 const TAB_LBL = "客户端配置";
 const EMPTY_MSG = "暂无 MCP 令牌。创建一个以连接 AI Agent。";
 const fmtDate = (epoch: number | null) => (epoch ? new Date(epoch * 1000).toLocaleString() : "—");
@@ -181,7 +182,6 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
   const renderRow = (t: McpToken) => {
     const rev = t.revoked === 1;
     const Icon = t.scope === "author" ? ShieldCheck : Shield;
-    const statusCls = rev ? MUTED : "text-green-600 dark:text-green-400";
     const onRowAction = () => handleAction(t, rev);
     const aria = `${t.client_name ?? "令牌"} 权限`;
     const scopeCtrl = rev ? (
@@ -193,46 +193,53 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
       scopeSelect(t.scope, (s) => void handleScope(t.id, s), { size: "sm", "aria-label": aria })
     );
     return (
-      <tr key={t.id} className={ROW_CLS}>
-        <td className={`${TD} font-medium`}>{t.client_name ?? "—"}</td>
-        <td className={`hidden ${TD} sm:table-cell`}>
-          <code className={CODE_CLS}>{t.access_token_preview}…</code>
-        </td>
-        <td className={TD}>{scopeCtrl}</td>
-        <td className={`hidden ${TD} md:table-cell ${MUTED}`}>{fmtDate(t.last_used_at)}</td>
-        <td className={`hidden ${TD} lg:table-cell ${MUTED}`}>{fmtDate(t.created_at)}</td>
-        <td className={TD}>
-          <span className={`text-xs font-medium ${statusCls}`}>{rev ? "已撤销" : "有效"}</span>
-        </td>
-        <td className={`${TD} text-right`}>
-          <button
-            type="button"
+      <TableRow key={t.id}>
+        <TableCell className="font-medium">{t.client_name ?? "—"}</TableCell>
+        <TableCell className="hidden sm:table-cell">
+          <Code>{t.access_token_preview}…</Code>
+        </TableCell>
+        <TableCell>{scopeCtrl}</TableCell>
+        <TableCell className={`hidden md:table-cell ${MUTED}`}>{fmtDate(t.last_used_at)}</TableCell>
+        <TableCell className={`hidden lg:table-cell ${MUTED}`}>{fmtDate(t.created_at)}</TableCell>
+        <TableCell>
+          <Badge tone={rev ? "neutral" : "success"} dot>
+            {rev ? "已撤销" : "有效"}
+          </Badge>
+        </TableCell>
+        <TableCell textAlign="end">
+          <Button
+            variant="ghost"
+            size="icon-sm"
             onClick={onRowAction}
-            className={ACTION_CLS}
+            aria-label={rev ? "删除" : "撤销"}
             title={rev ? "删除" : "撤销"}
           >
-            {rev ? <Trash2 className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
-          </button>
-        </td>
-      </tr>
+            {rev ? (
+              <Trash2 className="text-basalt-danger" aria-hidden="true" />
+            ) : (
+              <Ban className="text-basalt-danger" aria-hidden="true" />
+            )}
+          </Button>
+        </TableCell>
+      </TableRow>
     );
   };
 
   const guide = (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-basalt-secondary p-2">
+        <div className="rounded-basalt-md bg-basalt-secondary p-2">
           <Terminal className={`h-5 w-5 ${MUTED}`} strokeWidth={1.5} />
         </div>
         <div>
           <h3 className="text-sm font-semibold text-basalt-foreground">配置指南</h3>
-          <p className={`mt-0.5 text-xs leading-relaxed ${MUTED}`}>
+          <p className={`mt-1 text-xs leading-relaxed ${MUTED}`}>
             通过 Model Context Protocol 将 AI Agent
             连接到博客。在下方创建令牌，然后将配置粘贴到客户端。
           </p>
         </div>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <span className={`block text-xs font-medium ${MUTED}`}>MCP 端点</span>
         <ClipboardText text={mcpUrl} copyLabel="复制 MCP 端点" />
       </div>
@@ -263,27 +270,27 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
       />
       {guide}
       <hr className="border-basalt-border" />
-      {error && (
-        <div className="rounded-widget border border-basalt-destructive/50 bg-basalt-destructive/10 px-4 py-3 text-sm text-basalt-destructive">
-          {error}
-        </div>
-      )}
+      {error && <Banner tone="danger">{error}</Banner>}
       {newToken && (
-        <div className="space-y-2 rounded-widget border border-green-500/50 bg-green-500/10 px-4 py-3 text-sm">
-          <p className="font-medium text-green-700 dark:text-green-400">
-            令牌创建成功！请立即复制 — 此后将无法再次查看。
-          </p>
-          <ClipboardText text={newToken} copyLabel="复制令牌" />
-          <div className={`flex items-center justify-between text-xs ${MUTED}`}>
-            <span>此令牌仅显示一次，请安全保存。</span>
-            <button type="button" onClick={clearToken} className={CLOSE_CLS}>
-              关闭
-            </button>
-          </div>
-        </div>
+        <LayerCard outlined>
+          <LayerCard.Body className="space-y-3">
+            <Banner
+              tone="success"
+              size="sm"
+              title="令牌创建成功！请立即复制 — 此后将无法再次查看。"
+              action={
+                <Banner.Action variant="ghost" size="sm" onClick={clearToken}>
+                  关闭
+                </Banner.Action>
+              }
+            />
+            <ClipboardText text={newToken} copyLabel="复制令牌" />
+            <p className={`text-xs ${MUTED}`}>此令牌仅显示一次，请安全保存。</p>
+          </LayerCard.Body>
+        </LayerCard>
       )}
       <div className="flex items-end gap-3">
-        <Field htmlFor="mcp-client-name" label="客户端名称" className="flex-1 space-y-1">
+        <Field htmlFor="mcp-client-name" label="客户端名称" className="flex-1">
           <Input
             id="mcp-client-name"
             value={clientName}
@@ -292,7 +299,7 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
             onKeyDown={onKeyDown}
           />
         </Field>
-        <Field htmlFor="mcp-scope" label="权限" className="w-32 shrink-0 space-y-1">
+        <Field htmlFor="mcp-scope" label="权限" className="w-32 shrink-0">
           {scopeSelect(createScope, setCreateScope, { id: "mcp-scope" })}
         </Field>
         <Button onClick={handleCreate} disabled={createDisabled} loading={creating} icon={<Plus />}>
@@ -300,33 +307,41 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
         </Button>
       </div>
       {tokens.length === 0 ? (
-        <EmptyState icon={KeyRound} message={EMPTY_MSG} variant="admin" />
+        <LayerCard>
+          <LayerCard.Empty icon={<KeyRound />} title={EMPTY_MSG} />
+        </LayerCard>
       ) : (
         <div className="space-y-3">
           {revokedCount > 0 && (
             <div className="flex justify-end">
-              <button type="button" onClick={handlePurge} className={PURGE_CLS}>
-                <Trash2 className="h-3.5 w-3.5" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handlePurge}
+                icon={<Trash2 className="text-basalt-danger" />}
+              >
                 {`删除 ${revokedCount} 个已撤销`}
-              </button>
+              </Button>
             </div>
           )}
-          <div className="overflow-x-auto rounded-widget bg-basalt-secondary ring-1 ring-basalt-border/80 shadow-basalt-card">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className={HEAD_CLS}>
-                  <th className={`${TD} font-medium`}>客户端</th>
-                  <th className={`hidden ${TD} font-medium sm:table-cell`}>令牌</th>
-                  <th className={`${TD} font-medium`}>权限</th>
-                  <th className={`hidden ${TD} font-medium md:table-cell`}>最后使用</th>
-                  <th className={`hidden ${TD} font-medium lg:table-cell`}>创建时间</th>
-                  <th className={`${TD} font-medium`}>状态</th>
-                  <th className={`${TD} text-right font-medium`} />
-                </tr>
-              </thead>
-              <tbody>{tokens.map(renderRow)}</tbody>
-            </table>
-          </div>
+          <LayerCard padding="none">
+            <div className="overflow-x-auto" data-basalt-table-container="" data-edge="attached">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>客户端</TableHead>
+                    <TableHead className="hidden sm:table-cell">令牌</TableHead>
+                    <TableHead>权限</TableHead>
+                    <TableHead className="hidden md:table-cell">最后使用</TableHead>
+                    <TableHead className="hidden lg:table-cell">创建时间</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead textAlign="end" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>{tokens.map(renderRow)}</TableBody>
+              </Table>
+            </div>
+          </LayerCard>
         </div>
       )}
       <ConfirmDialog {...dialogProps} />

@@ -4,6 +4,7 @@ import { type ChangeEvent, useState } from "react";
 import { Button } from "@nocoo/basalt/components/button";
 import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import {
   Select,
   SelectContent,
@@ -51,18 +52,8 @@ type UnfurlRes = Partial<ReferenceState> & { bodyText?: string };
 const EMPTY_CAT = "__empty__";
 const NO_AUTHOR = "__unselected__";
 const STATUS_OPTS = Object.entries(POST_STATUS_LABELS) as [PostStatus, string][];
-const AI_CLS =
-  "inline-flex items-center gap-1 text-xs text-basalt-primary transition-colors hover:text-basalt-primary/80 disabled:opacity-50";
-const DATE_CLS =
-  "w-full rounded-widget border border-basalt-border bg-basalt-secondary px-3 py-2 text-sm text-basalt-foreground focus:outline-none focus:ring-2 focus:ring-basalt-ring sm:w-auto";
-const TAG_CLS =
-  "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium transition-colors";
-const TAG_ON = "bg-basalt-primary text-basalt-primary-foreground";
-const TAG_OFF =
-  "bg-basalt-secondary text-basalt-muted-foreground hover:bg-basalt-accent hover:text-basalt-foreground";
 const MUTED_XS = "text-xs text-basalt-muted-foreground";
 const LBL_CLS = "text-sm font-medium text-basalt-foreground";
-const PAD = "px-3 py-1.5";
 const EX_PH = "文章的简要描述...";
 const URL_PH = "https://github.com/...";
 
@@ -94,10 +85,16 @@ const optLabel = (text: string, hint: string) => (
 );
 
 const aiBtn = (busy: boolean, label: string, busyLabel: string, onClick: () => void) => (
-  <button type="button" onClick={onClick} disabled={busy} className={AI_CLS}>
-    <Sparkles className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+  <Button
+    variant="ghost"
+    size="sm"
+    onClick={onClick}
+    disabled={busy}
+    loading={busy}
+    icon={<Sparkles />}
+  >
     {busy ? busyLabel : label}
-  </button>
+  </Button>
 );
 
 const selectField = (
@@ -169,23 +166,29 @@ export function PostMetaFields(p: PostMetaFieldsProps) {
       </div>
       {selectField("author", "作者", authorVal, onAuthor, authorOpts)}
       <Field htmlFor="published_at" label={optLabel("发布日期", "留空则首次发布时自动设置")}>
-        <input
+        <Input
           id="published_at"
           type="datetime-local"
           value={pub}
           onChange={onPub}
-          className={DATE_CLS}
+          className="w-full sm:w-auto"
         />
       </Field>
       <div className="space-y-2">
         <span className={`block ${LBL_CLS}`}>标签</span>
         <div className="flex flex-wrap gap-2">
           {p.tags.map((t) => {
-            const cls = `${TAG_CLS} ${p.selectedTags.includes(t.id) ? TAG_ON : TAG_OFF}`;
+            const active = p.selectedTags.includes(t.id);
             return (
-              <button key={t.id} type="button" onClick={() => p.onToggleTag(t.id)} className={cls}>
+              <Button
+                key={t.id}
+                variant={active ? "default" : "secondary"}
+                size="sm"
+                aria-pressed={active}
+                onClick={() => p.onToggleTag(t.id)}
+              >
                 {t.name}
-              </button>
+              </Button>
             );
           })}
           {p.tags.length === 0 && <p className="text-sm text-basalt-muted-foreground">暂无标签</p>}
@@ -248,7 +251,7 @@ export function PostReferenceFields(p: {
   const desc = s.description;
   const onUrl = set("url");
   const fetchedPanel = hasFetched && (
-    <div className="space-y-2 rounded-widget border border-basalt-border p-3">
+    <LayerCard padding="sm" className="space-y-3">
       <div className="space-y-1">
         <div className="flex items-center justify-between">
           <label htmlFor="reference-title" className={MUTED_XS}>
@@ -256,27 +259,21 @@ export function PostReferenceFields(p: {
           </label>
           {aiBtn(busy === "enhance", "AI 翻译", "翻译中...", onEnhance)}
         </div>
-        <Input id="reference-title" value={s.title} onChange={set("title")} className={PAD} />
+        <Input id="reference-title" value={s.title} onChange={set("title")} />
       </div>
       <div className="space-y-1">
         <label htmlFor="reference-description" className={MUTED_XS}>
           描述
         </label>
-        <Textarea
-          id="reference-description"
-          value={desc}
-          onChange={onDesc}
-          rows={2}
-          className={PAD}
-        />
+        <Textarea id="reference-description" value={desc} onChange={onDesc} rows={2} />
       </div>
       {s.image && (
         <div className="space-y-1">
           <span className={`block ${MUTED_XS}`}>图片</span>
-          <img src={s.image} alt={imgAlt} className="h-20 w-auto rounded object-cover" />
+          <img src={s.image} alt={imgAlt} className="h-20 w-auto rounded-basalt-sm object-cover" />
         </div>
       )}
-    </div>
+    </LayerCard>
   );
 
   return (
@@ -297,7 +294,7 @@ export function PostReferenceFields(p: {
           {unfurlLabel}
         </Button>
         {(s.url || hasFetched) && (
-          <Button variant="outline" className="text-basalt-destructive" onClick={clear}>
+          <Button variant="ghost" onClick={clear}>
             清除
           </Button>
         )}

@@ -2,7 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Badge } from "@nocoo/basalt/components/badge";
+import { Button, LinkButton } from "@nocoo/basalt/components/button";
+import { Checkbox } from "@nocoo/basalt/components/checkbox";
+import { Empty } from "@nocoo/basalt/components/empty";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Pagination } from "@nocoo/basalt/components/pagination";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@nocoo/basalt/components/table";
 import { toast } from "@nocoo/basalt/components/toast";
 import {
   ArrowDown,
@@ -15,7 +28,7 @@ import {
 } from "@nocoo/basalt/icons";
 import { DeletePostButton } from "@/components/admin/delete-post-button";
 import { formatDateDisplay } from "@/lib/seo";
-import { STATUS_COLORS } from "@/lib/status-colors";
+import { STATUS_TONES } from "@/lib/status-colors";
 import type { PostStatus, PostWithCategory } from "@/models/types";
 import { POST_STATUS_LABELS, getPreviewUrl } from "./post-form-helpers";
 
@@ -32,9 +45,6 @@ const COLUMNS = [
   ["published_at", "发布时间", "hidden xl:table-cell", true],
   ["created_at", "创建时间", "hidden xl:table-cell", true],
 ] as const;
-
-const ACTION_BTN =
-  "rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground";
 
 export function AdminPostsListView({
   posts,
@@ -76,178 +86,166 @@ export function AdminPostsListView({
 
   return (
     <>
-      <div className="overflow-x-auto rounded-widget bg-basalt-secondary ring-1 ring-basalt-border/80 shadow-basalt-card">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-basalt-border bg-basalt-secondary/50">
-              <th className="w-10 px-3 py-3">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSelected && !allSelected;
-                  }}
-                  onChange={() => onToggleAll(allIds)}
-                  className="h-4 w-4 cursor-pointer rounded border-basalt-border text-basalt-primary focus:ring-basalt-ring"
-                  aria-label={allSelected ? "取消全选" : "全选"}
-                />
-              </th>
-              {COLUMNS.map(([column, label, cls, sortable]) => {
-                if (!sortable) {
+      <LayerCard padding="none">
+        <div className="overflow-x-auto" data-basalt-table-container="" data-edge="attached">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                    onCheckedChange={() => onToggleAll(allIds)}
+                    aria-label={allSelected ? "取消全选" : "全选"}
+                  />
+                </TableHead>
+                {COLUMNS.map(([column, label, cls, sortable]) => {
+                  if (!sortable) {
+                    return (
+                      <TableHead key={column} className={cls}>
+                        {label}
+                      </TableHead>
+                    );
+                  }
+                  const active = currentSortBy === column;
+                  const sp = new URLSearchParams();
+                  for (const [k, v] of Object.entries(currentParams)) {
+                    if (v && k !== "sort_by" && k !== "sort_order" && k !== "page") sp.set(k, v);
+                  }
+                  sp.set("sort_by", column);
+                  sp.set("sort_order", active && currentSortOrder === "desc" ? "asc" : "desc");
+                  const Icon = active
+                    ? currentSortOrder === "asc"
+                      ? ArrowUp
+                      : ArrowDown
+                    : ArrowUpDown;
                   return (
-                    <th
+                    <TableHead
                       key={column}
-                      className={`px-4 py-3 text-left font-medium text-basalt-muted-foreground ${cls}`}
+                      className={cls}
+                      aria-sort={
+                        active ? (currentSortOrder === "asc" ? "ascending" : "descending") : "none"
+                      }
                     >
-                      {label}
-                    </th>
-                  );
-                }
-                const active = currentSortBy === column;
-                const sp = new URLSearchParams();
-                for (const [k, v] of Object.entries(currentParams)) {
-                  if (v && k !== "sort_by" && k !== "sort_order" && k !== "page") sp.set(k, v);
-                }
-                sp.set("sort_by", column);
-                sp.set("sort_order", active && currentSortOrder === "desc" ? "asc" : "desc");
-                const Icon = active
-                  ? currentSortOrder === "asc"
-                    ? ArrowUp
-                    : ArrowDown
-                  : ArrowUpDown;
-                return (
-                  <th
-                    key={column}
-                    className={`px-4 py-3 text-left font-medium text-basalt-muted-foreground ${cls}`}
-                    aria-sort={
-                      active ? (currentSortOrder === "asc" ? "ascending" : "descending") : "none"
-                    }
-                  >
-                    <Link
-                      href={`/admin/posts?${sp.toString()}`}
-                      className={`inline-flex items-center gap-1 transition-colors hover:text-basalt-foreground ${active ? "text-basalt-foreground" : ""}`}
-                    >
-                      {label}
-                      <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    </Link>
-                  </th>
-                );
-              })}
-              <th className="px-4 py-3 text-right font-medium text-basalt-muted-foreground">
-                操作
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {posts.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-basalt-muted-foreground">
-                  未找到文章
-                </td>
-              </tr>
-            ) : (
-              posts.map((post) => {
-                const isSelected = selectedIds.has(post.id);
-                return (
-                  <tr
-                    key={post.id}
-                    className={`border-b border-basalt-border transition-colors last:border-0 ${isSelected ? "bg-basalt-primary/5" : "hover:bg-basalt-accent/50"}`}
-                  >
-                    <td className="w-10 px-3 py-3">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(post.id)}
-                        className="h-4 w-4 cursor-pointer rounded border-basalt-border text-basalt-primary focus:ring-basalt-ring"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
                       <Link
-                        href={`/admin/posts/${post.id}/edit`}
-                        className="font-medium text-basalt-foreground transition-colors hover:text-basalt-primary"
+                        href={`/admin/posts?${sp.toString()}`}
+                        className={`inline-flex items-center gap-1 transition-colors hover:text-basalt-foreground ${active ? "text-basalt-foreground" : ""}`}
                       >
-                        {post.title}
+                        {label}
+                        <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </Link>
-                    </td>
-                    <td className="hidden px-4 py-3 sm:table-cell">
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[post.status as PostStatus] ?? ""}`}
-                      >
-                        {POST_STATUS_LABELS[post.status as PostStatus] ?? post.status}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-3 text-basalt-muted-foreground md:table-cell">
-                      {post.category_name ?? "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 text-basalt-muted-foreground md:table-cell">
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        {post.comment_count ?? 0}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-3 text-basalt-muted-foreground lg:table-cell">
-                      {post.tags.length === 0 ? (
-                        "—"
-                      ) : (
-                        <div className="flex max-w-[200px] flex-wrap gap-1">
-                          {post.tags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag.id}
-                              className="inline-block rounded-md bg-basalt-accent px-1.5 py-0.5 text-xs"
-                            >
-                              {tag.name}
-                            </span>
-                          ))}
-                          {post.tags.length > 3 && (
-                            <span className="text-xs text-basalt-muted-foreground">
-                              +{post.tags.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="hidden px-4 py-3 text-basalt-muted-foreground xl:table-cell">
-                      {post.published_at ? formatDateDisplay(post.published_at) : "—"}
-                    </td>
-                    <td className="hidden px-4 py-3 text-basalt-muted-foreground xl:table-cell">
-                      {formatDateDisplay(post.created_at)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    </TableHead>
+                  );
+                })}
+                <TableHead textAlign="end">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {posts.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="p-0">
+                    <Empty size="sm" title="未找到文章" />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                posts.map((post) => {
+                  const isSelected = selectedIds.has(post.id);
+                  return (
+                    <TableRow key={post.id} variant={isSelected ? "selected" : "default"}>
+                      <TableCell className="w-10">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => onToggleSelect(post.id)}
+                          aria-label={`选择 ${post.title}`}
+                        />
+                      </TableCell>
+                      <TableCell>
                         <Link
                           href={`/admin/posts/${post.id}/edit`}
-                          className={ACTION_BTN}
-                          title="编辑"
+                          className="font-medium text-basalt-foreground transition-colors hover:text-basalt-primary"
                         >
-                          <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                          {post.title}
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => void copyLink(post)}
-                          className={ACTION_BTN}
-                          title="复制链接"
-                        >
-                          <Link2 className="h-4 w-4" strokeWidth={1.5} />
-                        </button>
-                        <a
-                          href={getPreviewUrl(post)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={ACTION_BTN}
-                          title="在新标签页打开"
-                        >
-                          <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
-                        </a>
-                        <DeletePostButton slug={post.slug} title={post.title} />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Badge tone={STATUS_TONES[post.status as PostStatus] ?? "neutral"} dot>
+                          {POST_STATUS_LABELS[post.status as PostStatus] ?? post.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden text-basalt-muted-foreground md:table-cell">
+                        {post.category_name ?? "—"}
+                      </TableCell>
+                      <TableCell className="hidden text-basalt-muted-foreground md:table-cell">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          {post.comment_count ?? 0}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden text-basalt-muted-foreground lg:table-cell">
+                        {post.tags.length === 0 ? (
+                          "—"
+                        ) : (
+                          <div className="flex max-w-52 flex-wrap gap-1">
+                            {post.tags.slice(0, 3).map((tag) => (
+                              <Badge key={tag.id} tone="neutral">
+                                {tag.name}
+                              </Badge>
+                            ))}
+                            {post.tags.length > 3 && (
+                              <span className="text-xs text-basalt-muted-foreground">
+                                +{post.tags.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden text-basalt-muted-foreground xl:table-cell">
+                        {post.published_at ? formatDateDisplay(post.published_at) : "—"}
+                      </TableCell>
+                      <TableCell className="hidden text-basalt-muted-foreground xl:table-cell">
+                        {formatDateDisplay(post.created_at)}
+                      </TableCell>
+                      <TableCell textAlign="end">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon-sm" asChild>
+                            <Link
+                              href={`/admin/posts/${post.id}/edit`}
+                              aria-label="编辑"
+                              title="编辑"
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => void copyLink(post)}
+                            aria-label="复制链接"
+                            title="复制链接"
+                          >
+                            <Link2 aria-hidden="true" />
+                          </Button>
+                          <LinkButton
+                            variant="ghost"
+                            size="icon-sm"
+                            href={getPreviewUrl(post)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="在新标签页打开"
+                            title="在新标签页打开"
+                          >
+                            <ExternalLink aria-hidden="true" />
+                          </LinkButton>
+                          <DeletePostButton slug={post.slug} title={post.title} />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </LayerCard>
       {totalPages > 1 && (
         <div className="flex justify-center pt-4">
           <Pagination

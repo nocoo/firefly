@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@nocoo/basalt/components/select";
 import { Textarea } from "@nocoo/basalt/components/textarea";
-import { X } from "@nocoo/basalt/icons";
+import { Plus, X } from "@nocoo/basalt/icons";
 import type { SiteSettings, SocialLink } from "@/data/settings";
 import { useSettingsImage } from "@/hooks/use-settings-image";
 import { isImageUrl } from "@/models/wechat";
@@ -52,10 +52,7 @@ const EMAIL_FIELD: FieldSpec = [
 
 const IMG_ACCEPT = "image/png,image/jpeg,image/gif,image/webp,image/avif";
 const IMG_PH = "https://example.com/image.png 或 /image.png";
-const IMG_CLS = "h-20 w-20 shrink-0 rounded-widget bg-basalt-bright object-contain";
-const RM_CLS =
-  "shrink-0 rounded px-2 py-2 text-xs text-basalt-destructive transition-colors hover:text-basalt-destructive/80";
-const ADD_CLS = "text-xs text-basalt-primary transition-colors hover:text-basalt-primary/80";
+const IMG_CLS = "h-20 w-20 shrink-0 rounded-basalt-md bg-basalt-bright object-contain";
 const SOCIAL_DESC = "显示在博客侧边栏的链接。选择平台并输入 URL。";
 const WECHAT_DESC =
   "显示在博客侧边栏。填写现成二维码图片，头像单独显示在二维码中央；清空名称或二维码可隐藏卡片。";
@@ -63,12 +60,11 @@ const WECHAT_DESC =
 type SecProps = {
   title: string;
   desc?: string;
-  padding?: "lg";
   bodyClass?: string;
   children: ReactNode;
 };
-const Section = ({ title, desc, padding, bodyClass, children }: SecProps) => (
-  <LayerCard {...(padding ? { padding } : {})}>
+const Section = ({ title, desc, bodyClass, children }: SecProps) => (
+  <LayerCard>
     <LayerCard.Header>
       <LayerCard.Title>{title}</LayerCard.Title>
       {desc && <LayerCard.Description>{desc}</LayerCard.Description>}
@@ -140,7 +136,7 @@ function WechatImageField({ id, label, value, onChange }: ImgProps) {
             onChange={onFile}
           />
           {error && (
-            <p role="alert" className="text-xs text-basalt-destructive">
+            <p role="alert" className="text-xs text-basalt-danger">
               {error}
             </p>
           )}
@@ -238,9 +234,9 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
         </Select>
         <Input value={name} onChange={set("name")} placeholder="名称" className="w-28 shrink-0" />
         <Input value={url} onChange={set("url")} placeholder="链接" className="flex-1" />
-        <button type="button" onClick={rm} className={RM_CLS} title="移除" aria-label="移除">
-          <X className="h-4 w-4" />
-        </button>
+        <Button variant="ghost" size="icon-sm" onClick={rm} title="移除" aria-label="移除">
+          <X className="text-basalt-danger" aria-hidden="true" />
+        </Button>
       </div>
     );
   };
@@ -267,7 +263,7 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
           hint="图片必须为正方形（宽高相等）。"
         />
       </Section>
-      <Section title="站点信息" bodyClass="space-y-5">
+      <Section title="站点信息" bodyClass="space-y-4">
         {SITE_FIELDS.map(renderField)}
         <Field label="站点描述" hint="用于 Meta Description 和 llms.txt。建议不超过几句话。">
           <Textarea
@@ -280,7 +276,7 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
           />
         </Field>
       </Section>
-      <Section title="作者信息" bodyClass="space-y-5">
+      <Section title="作者信息" bodyClass="space-y-4">
         {renderField(EMAIL_FIELD)}
         <Field label="Twitter/X 用户名" hint="用于 Twitter Card Meta 标签。无需 @ 前缀。">
           <div className="flex max-w-xs items-center gap-1">
@@ -291,22 +287,22 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
       </Section>
       <Section title="社交链接" desc={SOCIAL_DESC} bodyClass="space-y-3">
         {socialLinks.map(renderLink)}
-        <button type="button" onClick={addLink} className={ADD_CLS}>
-          + 添加链接
-        </button>
+        <Button variant="ghost" size="sm" onClick={addLink} icon={<Plus />}>
+          添加链接
+        </Button>
       </Section>
-      <Section title="微信公众号" desc={WECHAT_DESC} padding="lg" bodyClass="space-y-4">
+      <Section title="微信公众号" desc={WECHAT_DESC} bodyClass="space-y-4">
         <Field htmlFor="wechat-name" label="公众号名称">
           <Input id="wechat-name" maxLength={255} value={wechatName} onChange={onWechat} />
         </Field>
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {WECHAT_IMAGES.map(([id, l, k]) => (
             <WechatImageField key={k} id={id} label={l} value={form[k]} onChange={setKey(k)} />
           ))}
         </div>
       </Section>
       {message && (
-        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-destructive"}`}>
+        <p className={`text-sm ${message.ok ? "text-basalt-success" : "text-basalt-danger"}`}>
           {message.text}
         </p>
       )}

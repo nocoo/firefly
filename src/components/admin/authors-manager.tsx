@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@nocoo/basalt/components/badge";
 import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog, useConfirm } from "@nocoo/basalt/components/confirm-dialog";
 import {
@@ -12,6 +13,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@nocoo/basalt/components/dialog";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@nocoo/basalt/components/table";
 import { toast } from "@nocoo/basalt/components/toast";
 import { Hash, Pencil, Plus, Star, Trash2, User } from "@nocoo/basalt/icons";
 import { buildAuthorProfileBrief, profileLookupPath } from "@/lib/author-profile-brief";
@@ -23,9 +33,6 @@ export interface HumanWithAvatarUrl extends HumanWithMeta {
   avatarUrl: string | null;
   emailHash: string | null;
 }
-
-const ACTION_BTN =
-  "rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground";
 
 async function fetchProfileTrial(hash: string) {
   const res = await fetch(profileLookupPath(hash));
@@ -97,7 +104,7 @@ function ProfileLookupDialog({
               <span className="text-xs font-medium text-basalt-muted-foreground">说明</span>
               <CopyButton text={brief} variant="ghost" title="Copy" />
             </div>
-            <pre className="mt-1 max-h-[240px] overflow-auto whitespace-pre-wrap rounded-md border border-basalt-border bg-basalt-secondary p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
+            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-basalt-md border border-basalt-border bg-basalt-secondary p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
               {brief}
             </pre>
           </div>
@@ -121,10 +128,10 @@ function ProfileLookupDialog({
                 <span className="text-xs text-basalt-muted-foreground">未公开时会返回空结果。</span>
               )}
             </div>
-            {tryError && <p className="text-sm text-basalt-destructive">{tryError}</p>}
+            {tryError && <p className="text-sm text-basalt-danger">{tryError}</p>}
             {trial && (
-              <div className="rounded-md border border-basalt-border bg-basalt-secondary">
-                <div className="flex items-center justify-between border-b border-basalt-border px-3 py-1.5">
+              <div className="rounded-basalt-md border border-basalt-border bg-basalt-secondary">
+                <div className="flex items-center justify-between border-b border-basalt-border px-3 py-2">
                   <span className="text-xs font-medium text-basalt-muted-foreground">
                     HTTP {trial.status}
                   </span>
@@ -134,7 +141,7 @@ function ProfileLookupDialog({
                     title="Copy"
                   />
                 </div>
-                <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
+                <pre className="max-h-52 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
                   {JSON.stringify(trial.body, null, 2)}
                 </pre>
               </div>
@@ -206,106 +213,104 @@ export function AuthorsManager({
         }
       />
 
-      <div className="overflow-x-auto rounded-card bg-basalt-secondary p-1 ring-1 ring-basalt-border/80 shadow-basalt-card">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-basalt-border">
-              {["作者", "标识", "邮箱", "公开", "文章"].map((h) => (
-                <th
-                  key={h}
-                  className="px-4 py-2 text-left text-xs font-medium text-basalt-muted-foreground"
-                >
-                  {h}
-                </th>
-              ))}
-              <th className="w-32 px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {authors.map((author) => (
-              <tr
-                key={author.id}
-                className="border-b border-basalt-border transition-colors last:border-0 hover:bg-basalt-accent/50"
-              >
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    {author.avatarUrl ? (
-                      <img
-                        src={author.avatarUrl}
-                        alt=""
-                        className="h-8 w-8 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-basalt-secondary text-basalt-muted-foreground">
-                        <User className="h-4 w-4" />
-                      </span>
-                    )}
-                    <div className="flex items-center gap-2 font-medium text-basalt-foreground">
-                      {author.name}
-                      {author.is_default === 1 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-basalt-primary/10 px-2 py-0.5 text-2xs text-basalt-primary">
-                          <Star className="h-3 w-3" />
-                          默认
+      <LayerCard padding="none">
+        <div className="overflow-x-auto" data-basalt-table-container="" data-edge="attached">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {["作者", "标识", "邮箱", "公开", "文章"].map((h) => (
+                  <TableHead key={h}>{h}</TableHead>
+                ))}
+                <TableHead className="w-32" textAlign="end" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {authors.map((author) => (
+                <TableRow key={author.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      {author.avatarUrl ? (
+                        <img
+                          src={author.avatarUrl}
+                          alt=""
+                          className="h-8 w-8 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-basalt-well text-basalt-muted-foreground">
+                          <User className="h-4 w-4" />
                         </span>
                       )}
+                      <div className="flex items-center gap-2 font-medium text-basalt-foreground">
+                        {author.name}
+                        {author.is_default === 1 && (
+                          <Badge tone="info">
+                            <Star className="h-3 w-3" />
+                            默认
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3 font-mono text-xs text-basalt-muted-foreground">
-                  {author.slug}
-                </td>
-                <td className="px-4 py-3 text-sm text-basalt-muted-foreground">
-                  {author.email ?? "—"}
-                </td>
-                <td className="px-4 py-3 text-sm text-basalt-muted-foreground">
-                  {author.profile_public === 1 ? "是" : "否"}
-                </td>
-                <td className="px-4 py-3 text-sm text-basalt-muted-foreground">
-                  {author.post_count}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-end gap-1">
-                    {author.is_default !== 1 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleSetDefault(author)}
-                        className={ACTION_BTN}
-                        title="设为默认"
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-basalt-muted-foreground">
+                    {author.slug}
+                  </TableCell>
+                  <TableCell className="text-basalt-muted-foreground">
+                    {author.email ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-basalt-muted-foreground">
+                    {author.profile_public === 1 ? "是" : "否"}
+                  </TableCell>
+                  <TableCell className="tabular-nums text-basalt-muted-foreground">
+                    {author.post_count}
+                  </TableCell>
+                  <TableCell textAlign="end">
+                    <div className="flex items-center justify-end gap-1">
+                      {author.is_default !== 1 && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => void handleSetDefault(author)}
+                          aria-label="设为默认"
+                          title="设为默认"
+                        >
+                          <Star aria-hidden="true" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setLookupAuthor(author)}
+                        aria-label="公开资料查询"
+                        title="公开资料查询"
                       >
-                        <Star className="h-4 w-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setLookupAuthor(author)}
-                      className={ACTION_BTN}
-                      title="公开资料查询"
-                    >
-                      <Hash className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/admin/authors/${author.id}`)}
-                      className={ACTION_BTN}
-                      title="编辑"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(author)}
-                      className="rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-destructive/10 hover:text-basalt-destructive"
-                      title="删除"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                        <Hash aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => router.push(`/admin/authors/${author.id}`)}
+                        aria-label="编辑"
+                        title="编辑"
+                      >
+                        <Pencil aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => handleDelete(author)}
+                        aria-label="删除"
+                        title="删除"
+                      >
+                        <Trash2 className="text-basalt-danger" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </LayerCard>
 
       {lookupAuthor && (
         <ProfileLookupDialog

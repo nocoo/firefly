@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { Button } from "@nocoo/basalt/components/button";
 import { SegmentControl } from "@nocoo/basalt/components/segment-control";
 import { Textarea } from "@nocoo/basalt/components/textarea";
 import { Paperclip, X } from "@nocoo/basalt/icons";
@@ -104,7 +105,7 @@ export const PostContentEditor = forwardRef<
       </div>
 
       {previewMode && (
-        <div className="blog-preview-theme min-h-[480px] overflow-y-auto rounded-widget border border-basalt-border lg:hidden">
+        <div className="blog-preview-theme min-h-120 overflow-y-auto rounded-basalt-md border border-basalt-border lg:hidden">
           {content ? (
             <ArticleBody html={previewHtml} />
           ) : (
@@ -127,14 +128,14 @@ export const PostContentEditor = forwardRef<
               setDragOver(true);
             }}
             onDragLeave={() => setDragOver(false)}
-            className={`flex items-center gap-2 rounded-widget border border-dashed px-3 py-2 text-xs transition-colors ${
+            className={`flex items-center gap-2 rounded-basalt-md border border-dashed px-3 py-2 text-xs transition-colors ${
               dragOver
                 ? "border-basalt-primary bg-basalt-primary/5"
                 : "border-basalt-border hover:border-basalt-muted-foreground"
             }`}
           >
             <label className="cursor-pointer text-basalt-muted-foreground transition-colors hover:text-basalt-foreground">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <Paperclip className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 {uploading ? "上传中..." : "上传图片"}
               </span>
@@ -152,20 +153,20 @@ export const PostContentEditor = forwardRef<
             </label>
             {!uploading && <span className="text-basalt-muted-foreground/60">或拖拽上传</span>}
           </div>
-          {uploadError && <p className="mt-1 text-xs text-basalt-destructive">{uploadError}</p>}
+          {uploadError && <p className="mt-1 text-xs text-basalt-danger">{uploadError}</p>}
           {uploadedMedia.length > 0 && (
-            <div className="mt-2 max-h-[200px] space-y-1.5 overflow-y-auto">
+            <div className="mt-2 max-h-52 space-y-2 overflow-y-auto">
               {uploadedMedia.map((r) => (
                 <div
                   key={r.id}
-                  className="flex items-center gap-3 rounded-widget border border-basalt-border bg-basalt-secondary/50 px-3 py-2"
+                  className="flex items-center gap-3 rounded-basalt-md border border-basalt-border bg-basalt-secondary/50 px-3 py-2"
                 >
                   <img
                     src={r.url}
                     alt={r.filename}
-                    className="h-10 w-10 shrink-0 rounded object-cover"
+                    className="h-10 w-10 shrink-0 rounded-basalt-sm object-cover"
                   />
-                  <div className="flex flex-1 gap-1.5">
+                  <div className="flex flex-1 gap-2">
                     <CopyButton
                       text={r.url}
                       label="复制链接"
@@ -179,16 +180,17 @@ export const PostContentEditor = forwardRef<
                       variant="ghost"
                     />
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() =>
                       onUploadedMediaChange((prev) => prev.filter((item) => item.id !== r.id))
                     }
-                    className="shrink-0 rounded p-1 text-basalt-muted-foreground/60 transition-colors hover:bg-basalt-accent hover:text-basalt-foreground"
                     aria-label="关闭"
+                    title="关闭"
                   >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                    <X aria-hidden="true" />
+                  </Button>
                 </div>
               ))}
             </div>
@@ -202,13 +204,13 @@ export const PostContentEditor = forwardRef<
           onChange={(e) => onContentChange(e.target.value)}
           required
           rows={20}
-          className={`min-h-[480px] font-mono ${error ? "border-basalt-destructive" : ""}`}
+          className="min-h-120 font-mono"
           placeholder="使用 Markdown 编写文章内容..."
           {...(error ? { "aria-invalid": true as const, "aria-describedby": "content-error" } : {})}
         />
       </div>
       {error && (
-        <p id="content-error" className="text-xs text-basalt-destructive">
+        <p id="content-error" className="text-xs text-basalt-danger">
           {error}
         </p>
       )}

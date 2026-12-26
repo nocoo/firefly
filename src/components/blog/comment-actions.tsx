@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog } from "@nocoo/basalt/components/confirm-dialog";
 import { toast } from "@nocoo/basalt/components/toast";
 import { Loader2, Trash2 } from "@nocoo/basalt/icons";
@@ -33,16 +34,16 @@ export function DeleteCommentButton({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => setOpen(true)}
         disabled={deleting}
-        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-basalt-destructive/80 transition-colors hover:bg-basalt-destructive/10 hover:text-basalt-destructive disabled:opacity-50"
+        icon={<Trash2 className="text-basalt-danger" />}
         aria-label="删除"
       >
-        <Trash2 className="h-3 w-3" strokeWidth={1.5} />
         删除
-      </button>
+      </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

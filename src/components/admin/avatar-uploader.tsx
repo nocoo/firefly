@@ -77,22 +77,24 @@ export function AvatarUploader({
       <div className="flex items-start gap-4">
         <div
           className={`relative shrink-0 overflow-hidden border border-basalt-border bg-basalt-secondary ${
-            isCircle ? "h-16 w-16 rounded-full" : "h-32 w-32 rounded-lg"
+            isCircle ? "h-16 w-16 rounded-basalt-full" : "h-32 w-32 rounded-basalt-md"
           }`}
         >
           {avatarUrl ? (
             <>
               <img src={avatarUrl} alt={name} className="h-full w-full object-cover" />
               {!isCircle && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
                   onClick={handleDelete}
                   disabled={uploading}
-                  className="absolute top-1 right-1 rounded-full bg-zinc-950/50 p-1 text-white transition-colors hover:bg-zinc-950/70"
+                  className="absolute top-1 right-1"
                   aria-label="移除头像"
+                  title="移除头像"
                 >
-                  <X className="h-4 w-4" />
-                </button>
+                  <X aria-hidden="true" />
+                </Button>
               )}
             </>
           ) : (
@@ -107,13 +109,13 @@ export function AvatarUploader({
             </div>
           )}
           {uploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/50">
-              <Loader2 className="h-6 w-6 animate-spin text-white" />
+            <div className="absolute inset-0 flex items-center justify-center bg-basalt-scrim">
+              <Loader2 className="h-6 w-6 animate-spin text-basalt-primary-foreground" />
             </div>
           )}
         </div>
 
-        <div className={isCircle ? "space-y-1.5 self-center" : "space-y-2"}>
+        <div className={isCircle ? "space-y-2 self-center" : "space-y-2"}>
           <input
             ref={fileInputRef}
             type="file"

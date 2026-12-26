@@ -14,6 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@nocoo/basalt/components/dialog";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
+import { Spinner } from "@nocoo/basalt/components/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@nocoo/basalt/components/table";
 import { toast } from "@nocoo/basalt/components/toast";
 import { FileText, Folder, Pencil, Plus, Trash2, Users } from "@nocoo/basalt/icons";
 import type { AiAgentWithCategory, Category } from "@/models/types";
@@ -45,7 +55,7 @@ export function NewAgentModal({
         <div className="space-y-4">
           <div>
             <span className="text-xs font-medium text-basalt-muted-foreground">作者 ID</span>
-            <div className="mt-1 flex items-center gap-2 rounded-md border border-basalt-border bg-basalt-secondary px-3 py-2">
+            <div className="mt-1 flex items-center gap-2 rounded-basalt-md border border-basalt-border bg-basalt-secondary px-3 py-2">
               <code className="flex-1 select-all break-all font-mono text-xs text-basalt-foreground">
                 {agentId}
               </code>
@@ -54,11 +64,11 @@ export function NewAgentModal({
           </div>
           <div>
             <span className="text-xs font-medium text-basalt-muted-foreground">连接提示</span>
-            <div className="mt-1 rounded-md border border-basalt-border bg-basalt-secondary">
-              <div className="flex justify-end border-b border-basalt-border px-3 py-1.5">
+            <div className="mt-1 rounded-basalt-md border border-basalt-border bg-basalt-secondary">
+              <div className="flex justify-end border-b border-basalt-border px-3 py-2">
                 <CopyButton text={prompt} variant="ghost" title="Copy" />
               </div>
-              <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
+              <pre className="max-h-52 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
                 {prompt}
               </pre>
             </div>
@@ -85,9 +95,6 @@ async function fetchAgentPrompt(agent: AgentWithAvatarUrl, mcpUrl: string) {
     return { agentName: agent.name, agentId: agent.id, prompt: fallback };
   }
 }
-
-const ACTION_BTN =
-  "rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-accent hover:text-basalt-foreground";
 
 export function AiAgentsManager({
   agents: initialAgents,
@@ -158,127 +165,128 @@ export function AiAgentsManager({
       />
 
       {agents.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-card bg-basalt-secondary py-12 ring-1 ring-basalt-border/80 shadow-basalt-card">
-          <Users className="h-12 w-12 text-basalt-muted-foreground/50" />
-          <p className="mt-4 text-sm text-basalt-muted-foreground">
-            还没有 AI 代理。创建一个以允许 AI 发布内容。
-          </p>
-          <Button
-            variant="outline"
-            className="mt-4"
-            icon={<Plus />}
-            onClick={() => router.push("/admin/ai-agents/new")}
-          >
-            创建代理
-          </Button>
-        </div>
+        <LayerCard>
+          <LayerCard.Empty
+            icon={<Users />}
+            title="还没有 AI 代理"
+            description="创建一个以允许 AI 发布内容。"
+            action={
+              <Button
+                variant="outline"
+                icon={<Plus />}
+                onClick={() => router.push("/admin/ai-agents/new")}
+              >
+                创建代理
+              </Button>
+            }
+          />
+        </LayerCard>
       ) : (
-        <div className="overflow-x-auto rounded-card bg-basalt-secondary p-1 ring-1 ring-basalt-border/80 shadow-basalt-card">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-basalt-border">
-                {["名称", "绑定分类", "Author ID", "文章数"].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-2 text-left text-xs font-medium text-basalt-muted-foreground"
-                  >
-                    {h}
-                  </th>
-                ))}
-                <th className="w-24 px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {agents.map((agent) => (
-                <tr
-                  key={agent.id}
-                  className="border-b border-basalt-border transition-colors last:border-0 hover:bg-basalt-accent/50"
-                >
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      {agent.avatarUrl ? (
-                        <Image
-                          src={agent.avatarUrl}
-                          alt={agent.name}
-                          width={32}
-                          height={32}
-                          className="rounded-full"
-                        />
-                      ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-basalt-secondary text-basalt-muted-foreground">
-                          <Users className="h-4 w-4" />
+        <LayerCard padding="none">
+          <div className="overflow-x-auto" data-basalt-table-container="" data-edge="attached">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {["名称", "绑定分类", "Author ID", "文章数"].map((h) => (
+                    <TableHead key={h}>{h}</TableHead>
+                  ))}
+                  <TableHead className="w-24" textAlign="end" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {agents.map((agent) => (
+                  <TableRow key={agent.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        {agent.avatarUrl ? (
+                          <Image
+                            src={agent.avatarUrl}
+                            alt={agent.name}
+                            width={32}
+                            height={32}
+                            className="rounded-full"
+                          />
+                        ) : (
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-basalt-well text-basalt-muted-foreground">
+                            <Users className="h-4 w-4" />
+                          </div>
+                        )}
+                        <div>
+                          <div className="font-medium text-basalt-foreground">{agent.name}</div>
+                          <div className="text-xs text-basalt-muted-foreground">{agent.slug}</div>
                         </div>
-                      )}
-                      <div>
-                        <div className="font-medium text-basalt-foreground">{agent.name}</div>
-                        <div className="text-xs text-basalt-muted-foreground">{agent.slug}</div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5 text-sm text-basalt-muted-foreground">
-                      <Folder className="h-3.5 w-3.5" />
-                      <span>{agent.category_name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <code className="font-mono text-xs text-basalt-muted-foreground">
-                        {agent.id.slice(0, 8)}...
-                      </code>
-                      <CopyButton text={agent.id} variant="ghost" title="Copy" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone="neutral">
-                      {agent.post_count} {agent.post_count === 1 ? "post" : "posts"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/admin/ai-agents/${agent.id}`)}
-                        className={ACTION_BTN}
-                        title="编辑"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleShowPrompt(agent)}
-                        className={ACTION_BTN}
-                        title="显示提示词"
-                      >
-                        <FileText className="h-4 w-4" />
-                      </button>
-                      {agent.post_count === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(agent)}
-                          className="rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-destructive/10 hover:text-basalt-destructive"
-                          title="删除"
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2 text-sm text-basalt-muted-foreground">
+                        <Folder className="h-3.5 w-3.5" />
+                        <span>{agent.category_name}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <code className="font-mono text-xs text-basalt-muted-foreground">
+                          {agent.id.slice(0, 8)}...
+                        </code>
+                        <CopyButton text={agent.id} variant="ghost" title="Copy" />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge tone="neutral">
+                        {agent.post_count} {agent.post_count === 1 ? "post" : "posts"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell textAlign="end">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => router.push(`/admin/ai-agents/${agent.id}`)}
+                          aria-label="编辑"
+                          title="编辑"
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => void handleShowPrompt(agent)}
+                          aria-label="显示提示词"
+                          title="显示提示词"
+                        >
+                          <FileText aria-hidden="true" />
+                        </Button>
+                        {agent.post_count === 0 && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => handleDelete(agent)}
+                            aria-label="删除"
+                            title="删除"
+                          >
+                            <Trash2 className="text-basalt-danger" aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </LayerCard>
       )}
 
       {activePrompt && <NewAgentModal {...activePrompt} onClose={() => setActivePrompt(null)} />}
-      {loadingPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50">
-          <div className="rounded-lg border border-basalt-border bg-basalt-background px-6 py-4 text-sm text-basalt-muted-foreground">
-            Loading prompt...
+      <Dialog open={loadingPrompt}>
+        <DialogContent size="sm" showCloseButton={false} aria-describedby={undefined}>
+          <DialogTitle className="sr-only">加载提示词</DialogTitle>
+          <div className="flex items-center justify-center gap-3 py-4 text-sm text-basalt-muted-foreground">
+            <Spinner />
+            <span>Loading prompt...</span>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog {...dialogProps} />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog } from "@nocoo/basalt/components/confirm-dialog";
 import { toast } from "@nocoo/basalt/components/toast";
 import { Trash2 } from "@nocoo/basalt/icons";
@@ -39,23 +40,20 @@ export function DeletePostButton({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant={iconOnly ? "secondary" : "ghost"}
+        size="icon-sm"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setOpen(true);
         }}
         disabled={deleting}
-        className={
-          iconOnly
-            ? "flex h-8 w-8 items-center justify-center rounded-widget bg-white/90 text-basalt-destructive transition-colors hover:bg-white disabled:opacity-50"
-            : "rounded-md p-1.5 text-basalt-muted-foreground transition-colors hover:bg-basalt-destructive/10 hover:text-basalt-destructive disabled:opacity-50"
-        }
+        aria-label="删除"
         title="删除"
       >
-        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-      </button>
+        <Trash2 className="text-basalt-danger" aria-hidden="true" />
+      </Button>
 
       <ConfirmDialog
         open={open}

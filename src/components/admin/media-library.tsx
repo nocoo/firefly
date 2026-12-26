@@ -14,6 +14,7 @@ import { Button } from "@nocoo/basalt/components/button";
 import { ConfirmDialog, useConfirm } from "@nocoo/basalt/components/confirm-dialog";
 import { FilterBar } from "@nocoo/basalt/components/filter-bar";
 import { Input } from "@nocoo/basalt/components/input";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { toast } from "@nocoo/basalt/components/toast";
 import { UploadQueue, type UploadFile } from "@nocoo/basalt/components/upload-queue";
 import {
@@ -78,14 +79,10 @@ const DATE_FMT: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", 
 const GRID_SIZES =
   "(max-width: 640px) 33vw, (max-width: 768px) 20vw, (max-width: 1024px) 12.5vw, (max-width: 1280px) 10vw, (max-width: 1536px) 8.3vw, 6.25vw";
 const CARD_CLS =
-  "group relative aspect-square cursor-pointer overflow-hidden rounded-[var(--radius-sm)] border border-basalt-border bg-basalt-secondary";
-const BTN_CLS = "flex items-center justify-center rounded p-1 transition-colors hover:bg-white/20";
-const BTN_D = `${BTN_CLS} ml-auto text-red-400 hover:text-red-300`;
-const BTN_N = `${BTN_CLS} text-white/80 hover:text-white`;
+  "group relative aspect-square cursor-pointer overflow-hidden rounded-basalt-sm border border-basalt-border bg-basalt-secondary";
 const IMG_CLS = "object-cover transition-transform group-hover:scale-105";
-const CLOSE_CLS = "rounded p-1 text-basalt-muted-foreground hover:text-basalt-foreground";
 const ICON_SM = "h-3.5 w-3.5 shrink-0";
-const Q_CLS = "min-w-[180px] flex-1";
+const Q_CLS = "min-w-44 flex-1";
 
 const isImg = (m: string) => m.startsWith("image/") && !m.includes("svg");
 const fmtDate = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, DATE_FMT);
@@ -224,30 +221,34 @@ export function MediaLibrary({ initialMedia, initialTotal, initialYearCounts }: 
         {isImg(item.mime_type) ? (
           <Image src={item.url} alt={alt} fill sizes={GRID_SIZES} className={IMG_CLS} />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-basalt-muted-foreground">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-basalt-muted-foreground">
             <FileIcon mime={item.mime_type} className="h-8 w-8" />
-            <span className="max-w-full truncate px-1.5 text-3xs">
+            <span className="max-w-full truncate px-2 text-3xs">
               {item.filename.split(".").pop()?.toUpperCase()}
             </span>
           </div>
         )}
-        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-          <p className="truncate text-2xs font-medium leading-tight text-white">{item.filename}</p>
-          <div className="mt-0.5 flex items-center gap-1.5 text-3xs text-white/70">
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+          <p className="truncate text-2xs font-medium leading-tight text-basalt-primary-foreground">
+            {item.filename}
+          </p>
+          <div className="mt-1 flex items-center gap-2 text-3xs text-basalt-primary-foreground/80">
             {item.size != null && <span>{formatFileSize(item.size)}</span>}
             <span>{fmtDate(item.created_at)}</span>
           </div>
-          <div className="mt-1 flex items-center gap-0.5">
+          <div className="mt-1 flex items-center gap-1">
             {actionsFor(item).map(([title, Icon, run, d]) => (
-              <button
+              <Button
                 key={title}
-                type="button"
-                title={title}
+                variant="secondary"
+                size="icon-sm"
                 onClick={stop(run)}
-                className={d ? BTN_D : BTN_N}
+                className={d ? "ml-auto" : undefined}
+                aria-label={title}
+                title={title}
               >
-                <Icon className="h-3 w-3" />
-              </button>
+                <Icon className={d ? "text-basalt-danger" : undefined} aria-hidden="true" />
+              </Button>
             ))}
           </div>
         </div>
@@ -280,7 +281,7 @@ export function MediaLibrary({ initialMedia, initialTotal, initialYearCounts }: 
   const previewBody = preview && (
     <>
       <h3 className="truncate text-sm font-semibold text-basalt-foreground">{preview.filename}</h3>
-      <div className="flex flex-col gap-2.5 text-xs text-basalt-muted-foreground">
+      <div className="flex flex-col gap-2 text-xs text-basalt-muted-foreground">
         {metaRow(<FileIcon mime={preview.mime_type} className={ICON_SM} />, preview.mime_type)}
         {preview.size != null &&
           metaRow(<HardDrive className={ICON_SM} />, formatFileSize(preview.size))}
@@ -304,24 +305,27 @@ export function MediaLibrary({ initialMedia, initialTotal, initialYearCounts }: 
     ? `正在上传 (${done + errs}/${queue.length})...`
     : `上传完成（成功 ${done} 个${errs > 0 ? `，失败 ${errs} 个` : ""}）`;
   const queueCard = queue.length > 0 && (
-    <div className="mb-4 rounded-widget bg-basalt-secondary ring-1 ring-basalt-border/80 shadow-basalt-card">
-      <div className="flex items-center justify-between border-b border-basalt-border px-4 py-2.5 text-sm font-medium text-basalt-foreground">
-        <span>{queueStatus}</span>
+    <LayerCard className="mb-4">
+      <LayerCard.Header divided>
+        <LayerCard.Title>{queueStatus}</LayerCard.Title>
         {!uploading && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-sm"
             onClick={dismissQueue}
-            className={CLOSE_CLS}
             aria-label="关闭上传队列"
+            title="关闭上传队列"
           >
-            <X className="h-4 w-4" />
-          </button>
+            <X aria-hidden="true" />
+          </Button>
         )}
-      </div>
-      <div className="max-h-48 overflow-y-auto p-3">
-        <UploadQueue label="上传队列" files={uploadFiles} labels={UPLOAD_LABELS} />
-      </div>
-    </div>
+      </LayerCard.Header>
+      <LayerCard.Body>
+        <div className="max-h-48 overflow-y-auto">
+          <UploadQueue label="上传队列" files={uploadFiles} labels={UPLOAD_LABELS} />
+        </div>
+      </LayerCard.Body>
+    </LayerCard>
   );
   const desc = `浏览并筛选已上传文件，${fetching ? "正在加载…" : `显示 ${media.length} / ${total} 项。`}`;
   const [emptyTitle, emptyDesc] = filtered
@@ -332,7 +336,7 @@ export function MediaLibrary({ initialMedia, initialTotal, initialYearCounts }: 
   return (
     <div {...dragProps} className="relative">
       {dragOver && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 rounded-widget border-2 border-dashed border-basalt-primary bg-basalt-primary/5 backdrop-blur-sm">
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 rounded-basalt-lg border-2 border-dashed border-basalt-primary bg-basalt-card/90">
           <Upload className="h-10 w-10 text-basalt-primary" />
           <p className="text-sm font-medium text-basalt-primary">拖放文件上传</p>
         </div>
@@ -349,13 +353,12 @@ export function MediaLibrary({ initialMedia, initialTotal, initialYearCounts }: 
         fetching ? (
           <AdminPageSkeleton label="正在加载媒体库" />
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <p className="text-lg font-medium text-basalt-foreground">{emptyTitle}</p>
-            <p className="mt-1 text-sm text-basalt-muted-foreground">{emptyDesc}</p>
-          </div>
+          <LayerCard className="mt-6">
+            <LayerCard.Empty title={emptyTitle} description={emptyDesc} />
+          </LayerCard>
         )
       ) : (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 2xl:grid-cols-16">
+        <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 2xl:grid-cols-16">
           {media.map(renderTile)}
         </div>
       )}

@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@nocoo/basalt/components/button";
+import { Checkbox } from "@nocoo/basalt/components/checkbox";
 import { Field } from "@nocoo/basalt/components/field";
 import { Input } from "@nocoo/basalt/components/input";
+import { Label } from "@nocoo/basalt/components/label";
 import { Textarea } from "@nocoo/basalt/components/textarea";
 import { toast } from "@nocoo/basalt/components/toast";
 import { slugify } from "@/models/post";
@@ -110,14 +112,14 @@ export function AuthorForm({
         <Field label="邮箱">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="profile-public"
             checked={profilePublic}
-            onChange={(e) => setProfilePublic(e.target.checked)}
+            onCheckedChange={(checked) => setProfilePublic(checked === true)}
           />
-          允许公开查询
-        </label>
+          <Label htmlFor="profile-public">允许公开查询</Label>
+        </div>
       </div>
 
       <div className="flex gap-3">

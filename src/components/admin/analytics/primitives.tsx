@@ -1,6 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { ChartTooltip as BasaltChartTooltip } from "@nocoo/basalt/components/chart";
+import { LayerCard } from "@nocoo/basalt/components/layer-card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@nocoo/basalt/components/table";
 import {
   Bar,
   BarChart,
@@ -90,10 +100,10 @@ export function toPageRows(pages: TopPageItem[]) {
 
 export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-widget bg-basalt-secondary p-4 ring-1 ring-basalt-border/80 shadow-basalt-card">
+    <LayerCard>
       <h3 className="mb-3 text-sm font-medium text-basalt-foreground">{title}</h3>
       {children}
-    </div>
+    </LayerCard>
   );
 }
 
@@ -120,7 +130,7 @@ function ChartTooltip({
   const first = payload[0];
   if (first.payload?.percent !== undefined) {
     return (
-      <div className="rounded-widget border border-basalt-border bg-basalt-popover p-2.5 shadow-sm">
+      <BasaltChartTooltip>
         <div className="flex items-center gap-2">
           <div className="h-3 w-3 rounded-full" style={{ backgroundColor: first.payload.fill }} />
           <span className="text-sm font-medium text-basalt-foreground">{first.name}</span>
@@ -128,11 +138,11 @@ function ChartTooltip({
         <div className="text-sm text-basalt-muted-foreground">
           {formatNumber(first.value)} ({(first.payload.percent * 100).toFixed(1)}%)
         </div>
-      </div>
+      </BasaltChartTooltip>
     );
   }
   return (
-    <div className="rounded-widget border border-basalt-border bg-basalt-popover p-2.5 shadow-sm">
+    <BasaltChartTooltip>
       {label && (
         <p className="mb-1 text-xs font-medium text-basalt-foreground">{formatDateLabel(label)}</p>
       )}
@@ -147,7 +157,7 @@ function ChartTooltip({
           </span>
         </div>
       ))}
-    </div>
+    </BasaltChartTooltip>
   );
 }
 
@@ -162,7 +172,7 @@ export function DonutWithLegend({ items }: { items: { name: string; value: numbe
 
   return (
     <div className="flex flex-col items-center">
-      <div className="h-[160px] w-full max-w-[200px]">
+      <div className="h-40 w-full max-w-52">
         <DashboardResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -184,7 +194,7 @@ export function DonutWithLegend({ items }: { items: { name: string; value: numbe
           </PieChart>
         </DashboardResponsiveContainer>
       </div>
-      <div className="mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-1.5">
+      <div className="mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-2">
         {data.map((item) => (
           <div key={item.name} className="flex items-center gap-2">
             <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.fill }} />
@@ -215,19 +225,19 @@ export function RankedTable({
   if (rows.length === 0) return <NoData />;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-basalt-muted-foreground">
-            <th className="pb-2 font-medium">{nameLabel}</th>
-            {secondaryLabel && <th className="pb-2 font-medium">{secondaryLabel}</th>}
-            <th className="pb-2 text-right font-medium">{valueLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table density="compact">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{nameLabel}</TableHead>
+            {secondaryLabel && <TableHead>{secondaryLabel}</TableHead>}
+            <TableHead textAlign="end">{valueLabel}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-basalt-border/50">
-              <td
-                className={`max-w-[200px] truncate py-2 pr-4 ${row.muted ? "text-basalt-muted-foreground" : ""}`}
+            <TableRow key={i}>
+              <TableCell
+                className={`max-w-52 truncate ${row.muted ? "text-basalt-muted-foreground" : ""}`}
               >
                 {row.href ? (
                   <a
@@ -241,21 +251,21 @@ export function RankedTable({
                 ) : (
                   row.label
                 )}
-              </td>
+              </TableCell>
               {secondaryLabel && (
-                <td
-                  className={`truncate py-2 pr-3 ${secondaryMono ? "max-w-[300px] font-mono text-xs text-basalt-muted-foreground" : "max-w-[200px]"}`}
+                <TableCell
+                  className={`truncate ${secondaryMono ? "max-w-72 font-mono text-xs text-basalt-muted-foreground" : "max-w-52"}`}
                 >
                   {row.secondary}
-                </td>
+                </TableCell>
               )}
-              <td className="py-2 text-right font-medium tabular-nums">
+              <TableCell textAlign="end" className="font-medium">
                 {formatNumber(row.value)}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -306,7 +316,7 @@ export function BotTimelineChart({
     <Panel title={title}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {botNames.map((name, i) => (
-          <div key={name} className="flex items-center gap-1.5">
+          <div key={name} className="flex items-center gap-2">
             <div
               className="h-2 w-2 rounded-full"
               style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
@@ -315,7 +325,7 @@ export function BotTimelineChart({
           </div>
         ))}
       </div>
-      <div className="h-[250px]">
+      <div className="h-64">
         <DashboardResponsiveContainer width="100%" height="100%">
           <LineChart data={timelineData} margin={CHART_MARGIN}>
             <CartesianGrid {...GRID_PROPS} vertical={false} />

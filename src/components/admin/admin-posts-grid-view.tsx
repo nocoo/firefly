@@ -3,18 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Badge } from "@nocoo/basalt/components/badge";
+import { Button, LinkButton } from "@nocoo/basalt/components/button";
+import { Checkbox } from "@nocoo/basalt/components/checkbox";
 import { LayerCard } from "@nocoo/basalt/components/layer-card";
 import { Eye, FileX, Pencil } from "@nocoo/basalt/icons";
-import { EmptyState } from "@/components/empty-state";
 import { formatDateDisplay } from "@/lib/seo";
-import { STATUS_COLORS } from "@/lib/status-colors";
+import { STATUS_TONES } from "@/lib/status-colors";
 import type { PostStatus, PostWithCategory } from "@/models/types";
 import { DeletePostButton } from "./delete-post-button";
 import { POST_STATUS_LABELS, getPreviewUrl } from "./post-form-helpers";
 
 const GRID_PAGE_SIZE = 36;
-const CARD_ACTION =
-  "flex h-8 w-8 items-center justify-center rounded-widget bg-basalt-card/90 text-basalt-card-foreground transition-colors hover:bg-basalt-card";
 
 export function AdminPostsGridView({
   currentParams,
@@ -91,29 +91,22 @@ export function AdminPostsGridView({
           const selected = selectedIds.has(post.id);
           const editHref = `/admin/posts/${post.id}/edit`;
           return (
-            <LayerCard
-              key={post.id}
-              padding="none"
-              className={`group relative overflow-hidden transition-colors ${
-                selected
-                  ? "border-basalt-primary ring-2 ring-basalt-primary/20"
-                  : "hover:border-basalt-primary/50"
-              }`}
-            >
-              <div className="absolute top-2 left-2 z-10">
-                <input
-                  type="checkbox"
+            <LayerCard key={post.id} outlined={selected} className="group relative">
+              <div
+                className={`absolute top-2 left-2 z-10 transition-opacity ${
+                  selected
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                }`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Checkbox
                   checked={selected}
-                  onChange={(e) => {
-                    e.stopPropagation();
-                    onToggleSelect(post.id);
-                  }}
-                  className={`h-4 w-4 cursor-pointer rounded border-basalt-border text-basalt-primary transition-opacity focus:ring-basalt-ring ${
-                    selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                  }`}
+                  onCheckedChange={() => onToggleSelect(post.id)}
+                  aria-label={`选择 ${post.title}`}
                 />
               </div>
-              <Link href={editHref} className="block">
+              <Link href={editHref} className="block border-b border-basalt-border">
                 {post.featured_image ? (
                   <div className="relative h-[var(--card-thumb-height)] bg-basalt-secondary">
                     <Image
@@ -133,28 +126,32 @@ export function AdminPostsGridView({
                   </div>
                 )}
               </Link>
-              <div className="absolute inset-x-0 top-0 flex h-[var(--card-thumb-height)] items-center justify-center gap-2 bg-zinc-950/40 opacity-0 transition-opacity group-hover:opacity-100">
-                <a
+              <div className="absolute inset-x-0 top-0 flex h-[var(--card-thumb-height)] items-center justify-center gap-2 bg-basalt-scrim opacity-0 transition-opacity group-hover:opacity-100">
+                <LinkButton
+                  variant="secondary"
+                  size="icon-sm"
                   href={getPreviewUrl(post)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className={CARD_ACTION}
+                  aria-label="预览"
                   title="预览"
                 >
-                  <Eye className="h-4 w-4" strokeWidth={1.5} />
-                </a>
-                <Link
-                  href={editHref}
-                  onClick={(e) => e.stopPropagation()}
-                  className={CARD_ACTION}
-                  title="编辑"
-                >
-                  <Pencil className="h-4 w-4" strokeWidth={1.5} />
-                </Link>
+                  <Eye aria-hidden="true" />
+                </LinkButton>
+                <Button variant="secondary" size="icon-sm" asChild>
+                  <Link
+                    href={editHref}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="编辑"
+                    title="编辑"
+                  >
+                    <Pencil aria-hidden="true" />
+                  </Link>
+                </Button>
                 <DeletePostButton slug={post.slug} title={post.title} iconOnly />
               </div>
-              <LayerCard.Body className="border-t border-basalt-border px-2.5 py-2">
+              <LayerCard.Body>
                 <Link
                   href={editHref}
                   className="line-clamp-2 block text-sm font-medium leading-snug text-basalt-foreground transition-colors hover:text-basalt-primary"
@@ -162,13 +159,11 @@ export function AdminPostsGridView({
                   {post.title}
                 </Link>
               </LayerCard.Body>
-              <LayerCard.Footer className="px-2.5 pt-0 pb-2">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`inline-block rounded-full px-1.5 py-0.5 text-2xs font-medium leading-none ${STATUS_COLORS[post.status as PostStatus] ?? ""}`}
-                  >
+              <LayerCard.Footer className="justify-start">
+                <div className="flex items-center gap-2">
+                  <Badge tone={STATUS_TONES[post.status as PostStatus] ?? "neutral"}>
                     {POST_STATUS_LABELS[post.status as PostStatus] ?? post.status}
-                  </span>
+                  </Badge>
                   <span className="text-xs text-basalt-muted-foreground">
                     {post.published_at ? formatDateDisplay(post.published_at) : "—"}
                   </span>
@@ -186,7 +181,9 @@ export function AdminPostsGridView({
         <div className="py-4 text-center text-sm text-basalt-muted-foreground">没有更多文章</div>
       )}
       {!loading && posts.length === 0 && (
-        <EmptyState icon={FileX} message="未找到文章" variant="admin" />
+        <LayerCard>
+          <LayerCard.Empty icon={<FileX />} title="未找到文章" />
+        </LayerCard>
       )}
     </>
   );
