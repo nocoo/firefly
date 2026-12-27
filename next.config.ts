@@ -54,6 +54,12 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
   },
+  experimental: {
+    // Cap libvips worker threads and disable its internal operation cache to prevent
+    // glibc per-thread malloc arena retention on Linux containers.
+    imgOptConcurrency: 1,
+    imgOptOperationCache: false,
+  },
   images: {
     // Dev fake-ip (198.18.0.0/15) is treated as SSRF by /_next/image.
     unoptimized: process.env.NODE_ENV !== "production",

@@ -25,7 +25,7 @@ container = {'Image':'image-id','Config':{'Image':'wrong' if scenario=='digest' 
 def command(args, **kwargs):
     if args[:3] == ['docker','image','inspect']: return json.dumps([image])
     if args[:2] == ['docker','inspect']: return json.dumps([container])
-    if args[:2] == ['docker','exec']: return '2.17.1'
+    if args == ['docker','exec','firefly-app','/app/firefly','--version']: return '2.17.1'
     raise AssertionError('Unexpected command')
 subprocess.check_output = command
 time.sleep = lambda seconds: None

@@ -62,7 +62,7 @@ jobs:
                 or image.get('Config', {}).get('Labels', {}).get('org.opencontainers.image.revision') != source):
             raise SystemExit('Running container does not match the verified image digest and source revision')
         version = subprocess.check_output(
-            ['docker', 'exec', 'firefly-app', 'node', '-p', "JSON.parse(require('fs').readFileSync('/app/package.json')).version"],
+            ['docker', 'exec', 'firefly-app', '/app/firefly', '--version'],
             text=True).strip()
         if not re.fullmatch(r'\d+\.\d+\.\d+', version):
             raise SystemExit('Running image package version is invalid')

@@ -5,6 +5,8 @@ const source = (file: string) => readFileSync(new URL(`../${file}`, import.meta.
 const dockerfile = source("Dockerfile");
 const dockerignore = source(".dockerignore");
 const config = source("next.config.ts");
+const compose = source("deploy/compose.yaml");
+const ogRoute = source("src/app/api/og/route.tsx");
 
 const requestTimeEntries = [
   ["src/app/layout.tsx", 2],
@@ -17,18 +19,20 @@ const requestTimeEntries = [
 ] as const;
 
 describe("production container", () => {
-  it("pins a shared Node 26 Debian base and the project's frozen Bun installer", () => {
+  it("pins Node 26 Debian builder, frozen Bun 1.5, and distroless cc runner", () => {
     expect(dockerfile).toMatch(/FROM node:26\.\d+\.\d+-bookworm-slim@sha256:[a-f0-9]{64} AS base/);
     expect(dockerfile).toMatch(/FROM oven\/bun:1\.5\.0@sha256:[a-f0-9]{64} AS bun/);
+    expect(dockerfile).toMatch(
+      /FROM gcr\.io\/distroless\/cc-debian12:nonroot@sha256:[a-f0-9]{64} AS runner/,
+    );
     expect(dockerfile).toContain("FROM base AS dependencies");
     expect(dockerfile).toContain("FROM base AS builder");
-    expect(dockerfile).toContain("FROM base AS runner");
     expect(dockerfile).toContain("COPY package.json bun.lock ./");
     expect(dockerfile).toContain("RUN bun install --frozen-lockfile");
     expect(dockerfile).not.toMatch(/--(?:production|omit|ignore-scripts)|bun update|npm install/);
   });
 
-  it("uses the native Turbopack build without canary workarounds", () => {
+  it("uses the native Turbopack build without canary workarounds and disables edge runtime on /api/og", () => {
     const pkg = JSON.parse(source("package.json"));
     expect(pkg.dependencies.next).toBe("16.5.3");
     expect(pkg.scripts.build).toBe("next build");
@@ -37,6 +41,9 @@ describe("production container", () => {
       /bun (?:--bun|run build)|ignoreBuildErrors|canary|NEXT_PRIVATE_/,
     );
     expect(config).toMatch(/output:\s*"standalone"/);
+    expect(config).toMatch(/imgOptConcurrency:\s*1/);
+    expect(config).toMatch(/imgOptOperationCache:\s*false/);
+    expect(ogRoute).not.toMatch(/runtime\s*=\s*["']edge["']/);
   });
 
   it("builds without baked runtime URLs, secrets, or test switches", () => {
@@ -48,19 +55,27 @@ describe("production container", () => {
     expect(dockerfile).not.toMatch(/--mount=type=secret|COPY .*\.env|ARG \w+=/);
   });
 
-  it("packages standalone, static and public assets for a non-root Node server", () => {
-    expect(dockerfile).toContain("COPY --from=builder --chown=node:node /app/.next/standalone ./");
-    expect(dockerfile).toContain(
-      "COPY --from=builder --chown=node:node /app/.next/static ./.next/static",
-    );
-    expect(dockerfile).toContain("COPY --from=builder --chown=node:node /app/public ./public");
-    expect(dockerfile).toContain("USER node");
+  it("compiles a Bun AOT binary with external sharp and packages a non-root distroless runner", () => {
+    expect(dockerfile).toContain("bun build --compile --aot --trim");
+    expect(dockerfile).toContain("--aot-allow-code-from-disk");
+    expect(dockerfile).toContain("--external sharp");
+    expect(dockerfile).toContain("--asset .next");
+    expect(dockerfile).toContain("--asset public");
+    expect(dockerfile).toContain("--asset node_modules/next/dist/compiled/@vercel/og");
+    expect(dockerfile).toContain("MALLOC_ARENA_MAX=2");
     expect(dockerfile).toContain("PORT=7028");
     expect(dockerfile).toContain("HOSTNAME=0.0.0.0");
-    expect(dockerfile).toContain('CMD ["node", "server.js"]');
-    expect(dockerfile).toMatch(
-      /USER node\s+RUN node -e "require\('sharp'\).*\.png\(\)\.toBuffer\(\)/,
+    expect(dockerfile).toContain("COPY --from=builder /out/firefly ./firefly");
+    expect(dockerfile).toContain("COPY --from=builder /out/node_modules ./node_modules");
+    expect(dockerfile).toContain(
+      "COPY --from=builder --chown=65532:65532 /out/.next/cache ./.next/cache",
     );
+    expect(dockerfile).toContain("USER 65532:65532");
+    expect(dockerfile).toContain('RUN ["/app/firefly", "--check-sharp"]');
+    expect(dockerfile).toContain('ENTRYPOINT ["/app/firefly"]');
+    expect(compose).toContain("- /app/firefly");
+    expect(compose).toContain("- --healthcheck");
+    expect(compose).not.toContain("- node");
   });
 
   it("allowlists build source without local environments, dependencies or deployment state", () => {
@@ -79,6 +94,8 @@ describe("production container", () => {
       "!public/",
       "!public/**",
       "!scripts/",
+      "!scripts/container-main.ts",
+      "!scripts/standalone-server.d.ts",
       "!scripts/wechat-draft.ts",
       "!scripts/wechat-draft.test.ts",
     ]);

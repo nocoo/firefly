@@ -78,7 +78,7 @@ describe("deployment verification", () => {
       "'X-Forwarded-Proto': 'https'",
       "headers.get('Cache-Control') == 'no-store'",
       "live.get('version') != version",
-      "JSON.parse(require('fs').readFileSync('/app/package.json')).version",
+      "['docker', 'exec', 'firefly-app', '/app/firefly', '--version']",
     ]) {
       expect(workflow).toContain(needle);
     }

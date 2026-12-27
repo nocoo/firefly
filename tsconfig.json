@@ -27,6 +27,8 @@
   },
   "include": [
     "src",
+    "scripts/container-main.ts",
+    "scripts/standalone-server.d.ts",
     "scripts/wechat-draft.ts",
     "scripts/wechat-draft.test.ts",
     "next-env.d.ts",

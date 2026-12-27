@@ -11,6 +11,8 @@
 !public/
 !public/**
 !scripts/
+!scripts/container-main.ts
+!scripts/standalone-server.d.ts
 !scripts/wechat-draft.ts
 !scripts/wechat-draft.test.ts
 src/**/*.test.ts
