@@ -1,8 +1,6 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 
-export const runtime = "edge";
-
 export async function GET(request: NextRequest) {
   const sp = new URL(request.url).searchParams;
   const safeTitle = (sp.get("title") ?? "").slice(0, 200) || "Untitled";
