@@ -1,5 +1,27 @@
 # Changelog
 
+## v2.20.2 (2026-12-27)
+
+- perf(docker): migrate container to bun aot
+- perf(og): switch /api/og from edge to nodejs
+- refactor(ui): migrate bare HTML controls, tables, and LayerCard overrides to Basalt
+- style(ui): normalize basalt shell, surfaces, spacing, radii, palettes, and ink
+- chore(deps): bump @nocoo/basalt to ^3.10.0
+- chore(deps): bump @nocoo/basalt to ^3.8.0
+- Merge pull request #968 from nocoo/perf/ci-docker-cache-v2026-29
+- test(docker): align .dockerignore allowlist with patches directory
+- fix(docker): include patches directory in Docker build context
+- fix(deps): upgrade domutils to 4.1.2 with cheerio compatibility patch
+- fix(deps): bump es-toolkit, hono, and postcss-selector-parser for OSV advisories
+- ci: export BuildKit cache in P1 and upgrade base-ci to v2026.29
+- Merge pull request #966 from nocoo/chore/deps-20261222
+- deps: bump typescript 7.0.2 -> 7.1.2 (#962)
+- deps: bump juice 12.2.8 -> 12.2.9 (#961)
+- deps: bump @playwright/test 1.66.0 -> 1.66.1 (#960)
+- deps: bump @modelcontextprotocol/sdk 1.32.2 -> 1.32.3 (#959)
+- deps: bump marked 18.4.1 -> 18.4.2 (#954)
+- deps(security): override parse5 7.3.0 -> 8.1.1 (#965)
+
 ## v2.20.1 (2026-12-21)
 
 - fix(auth): wrap login card in basalt theme provider
