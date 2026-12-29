@@ -48,46 +48,79 @@ function normResult(r: Partial<Pick<D1Result, "results" | "meta">>) {
   return { results: r.results ?? [], meta: r.meta ?? DEFAULT_META };
 }
 
+const LIVE_TIMEOUT_MS = 2_000;
+const LIVE_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+  "x-robots-tag": "noindex",
+} as const;
+
+// Limits handler wait time against a shared deadline; does not cancel in-flight D1 queries.
+async function withDeadline<T>(promise: Promise<T>, deadline: number): Promise<T> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new Error("live_timeout");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("live_timeout")), remaining);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function probeDb(
   env: Env,
   sql: string,
   withLatency = false,
-): Promise<{ connected: boolean; latencyMs?: number; error?: string }> {
+  timeoutMs = LIVE_TIMEOUT_MS,
+): Promise<{ connected: boolean; latencyMs?: number }> {
+  const deadline = Date.now() + timeoutMs;
+  if (!env.DB) {
+    console.error("live_check_missing_binding", "DB");
+    return { connected: false };
+  }
   try {
     const start = performance.now();
-    await env.DB.prepare(sql).first();
+    const row = await withDeadline(env.DB.prepare(sql).first<{ ok?: number }>(), deadline);
+    if (row?.ok !== 1) throw new Error("unexpected_result");
     return withLatency
       ? { connected: true, latencyMs: Math.round(performance.now() - start) }
       : { connected: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { connected: false, error: msg.replace(/\bok\b/gi, "***") };
+    console.error("live_check_db_failed", err instanceof Error ? err.message : String(err));
+    return { connected: false };
   }
 }
 
 function healthResponse(
-  probe: { connected: boolean; latencyMs?: number; error?: string },
+  probe: { connected: boolean; latencyMs?: number },
   extra: Record<string, unknown>,
 ): Response {
   return Response.json(
     {
-      status: probe.connected ? "ok" : "error",
+      status: probe.connected ? "ok" : "down",
       version: VERSION,
+      checks: { db: probe.connected ? "ok" : "error" },
       uptime: Math.round((Date.now() - bootTime) / 1000),
       timestamp: new Date().toISOString(),
       ...extra,
     },
-    { status: probe.connected ? 200 : 503, headers: { "Cache-Control": "no-store" } },
+    { status: probe.connected ? 200 : 503, headers: LIVE_HEADERS },
   );
 }
 
 async function handleHealth(env: Env): Promise<Response> {
-  const db = await probeDb(env, "SELECT 1", true);
+  const db = await probeDb(env, "SELECT 1 AS ok", true);
   return healthResponse(db, { db });
 }
 
 async function handleLive(env: Env): Promise<Response> {
-  const database = await probeDb(env, "SELECT 1 AS probe");
+  const database = await probeDb(env, "SELECT 1 AS ok");
   return healthResponse(database, { component: "firefly-worker", database });
 }
 

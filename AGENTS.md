@@ -19,6 +19,7 @@ Docs: [README](README.md) · [Docs](docs/README.md) · [Arch](docs/03-architectu
 - **UI & tests**: MVVM (thin routes, DOM-free ViewModels). Restore fake timers (`isolate: false`). No HSTS on localhost.
 - **Migrations**: Connection-scoped PRAGMAs need `-- @batch`; apply schema first; never revive retired remote test D1.
 - **CD & origin**: `pipeline.yml` owns jp4 CD; Worker separate. Single write origin (`lizheng.blog`); keep `DEPLOY_ORIGIN_MARKER=jp2`.
+- **Liveness**: For `/api/live` and monitoring setup, use `system1-live` (`D` class Docker web + `B2` D1 Worker, 2,000 ms deadline, fail-closed `down` 503).
 - **Rollback & TLS**: Keep Railway stopped (approval to delete); `tls_client_auth=on` & Caddy `SIGUSR1` in jp2 doc.
 
 ## Quality Exceptions

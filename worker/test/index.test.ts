@@ -67,31 +67,72 @@ describe("CORS & health/live", () => {
     ["/api/live", "database"],
     ["/api/v1/health", "db"],
   ])(
-    "GET %s reports healthy, DB errors with ok-sanitization, non-Error throws, and 405 on POST",
+    "GET %s reports healthy B2 contract, missing DB, DB errors without leak, timeout, and 405 on POST",
     async (path, key) => {
-      const okEnv = makeEnv({ first: vi.fn().mockResolvedValue({ 1: 1 }) }).env;
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const okEnv = makeEnv({ first: vi.fn().mockResolvedValue({ ok: 1 }) }).env;
       const okRes = await worker.fetch!(req(path), okEnv, ctx);
       expect(okRes.status).toBe(200);
-      expect(okRes.headers.get("Cache-Control")).toBe("no-store");
+      expect(okRes.headers.get("content-type")).toBe("application/json; charset=utf-8");
+      expect(okRes.headers.get("cache-control")).toBe("no-store");
+      expect(okRes.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(okRes.headers.get("x-robots-tag")).toBe("noindex");
       const okJson: any = await okRes.json();
       expect(okJson.status).toBe("ok");
+      expect(okJson.checks).toEqual({ db: "ok" });
       expect(okJson[key].connected).toBe(true);
       if (path === "/api/live") expect(okJson.component).toBe("firefly-worker");
       else expect(okJson.db.latencyMs).toBeGreaterThanOrEqual(0);
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(infoSpy).not.toHaveBeenCalled();
+
+      const missingEnv = { ...okEnv, DB: undefined as unknown as D1Database };
+      const missingRes = await worker.fetch!(req(path), missingEnv, ctx);
+      expect(missingRes.status).toBe(503);
+      expect(await missingRes.json()).toMatchObject({
+        status: "down",
+        checks: { db: "error" },
+        [key]: { connected: false },
+      });
+      expect(errSpy).toHaveBeenCalledWith("live_check_missing_binding", "DB");
+
+      const badRowEnv = makeEnv({ first: vi.fn().mockResolvedValue({ ok: 0 }) }).env;
+      const badRowRes = await worker.fetch!(req(path), badRowEnv, ctx);
+      expect(badRowRes.status).toBe(503);
+      expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "unexpected_result");
 
       const errEnv = makeEnv({
-        first: vi.fn().mockRejectedValue(new Error("connection ok failed")),
+        first: vi.fn().mockRejectedValue(new Error("secret connection ok failed")),
       }).env;
       const errRes = await worker.fetch!(req(path), errEnv, ctx);
       expect(errRes.status).toBe(503);
-      const errJson: any = await errRes.json();
-      expect(errJson.status).toBe("error");
-      expect(errJson[key]).toEqual({ connected: false, error: "connection *** failed" });
+      const errText = await errRes.text();
+      expect(errText).not.toContain("secret connection");
+      const errJson: any = JSON.parse(errText);
+      expect(errJson.status).toBe("down");
+      expect(errJson.checks).toEqual({ db: "error" });
+      expect(errJson[key]).toEqual({ connected: false });
+      expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "secret connection ok failed");
 
       const strEnv = makeEnv({ first: vi.fn().mockRejectedValue("string error") }).env;
       const strRes = await worker.fetch!(req(path), strEnv, ctx);
       expect(strRes.status).toBe(503);
-      expect(((await strRes.json()) as any)[key].error).toBe("string error");
+      expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "string error");
+
+      vi.useFakeTimers();
+      try {
+        const slowEnv = makeEnv({ first: vi.fn().mockReturnValue(new Promise(() => {})) }).env;
+        const slowPromise = worker.fetch!(req(path), slowEnv, ctx);
+        await vi.advanceTimersByTimeAsync(2_000);
+        const slowRes = await slowPromise;
+        expect(slowRes.status).toBe(503);
+        expect(errSpy).toHaveBeenCalledWith("live_check_db_failed", "live_timeout");
+      } finally {
+        vi.useRealTimers();
+      }
 
       const badMethod = await worker.fetch!(req(path, { method: "POST" }), okEnv, ctx);
       expect(badMethod.status).toBe(405);
