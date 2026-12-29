@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.20.3 (2026-12-29)
+
+- fix(live): align web (`src/app/api/live/route.ts`) and D1 Worker (`worker/src/index.ts`, manual deploy) with `system1-live`: shared 2,000 ms deadline (`withDeadline`), `SELECT 1 AS ok` (`row?.ok === 1`), explicit `!env.DB` `503` with `status: "down"` and `checks.db`, remove raw `database.error` leak, structured `console.error` only on failure, and required headers (`application/json; charset=utf-8`, `no-store`, `noindex`, `nosniff`)
+
 ## v2.20.2 (2026-12-27)
 
 - perf(docker): migrate container to bun aot
