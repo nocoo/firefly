@@ -31,8 +31,8 @@ describe("theme-color", () => {
       },
       head: { appendChild: (el: { attrs: Record<string, string> }) => appended.push(el.attrs) },
     };
-    syncThemeColorMeta("#1348dc", emptyDoc as unknown as Document);
-    expect(appended).toEqual([{ name: "theme-color", content: "#1348dc" }]);
+    syncThemeColorMeta(THEME_COLOR_LIGHT, emptyDoc as unknown as Document);
+    expect(appended).toEqual([{ name: "theme-color", content: "#f2f2f2" }]);
 
     const metas = [{ content: "#aaa" }, { content: "#bbb" }].map((m) => ({
       ...m,
@@ -40,7 +40,7 @@ describe("theme-color", () => {
         if (k === "content") this.content = v;
       },
     }));
-    syncThemeColorMeta("#6f98f0", { querySelectorAll: () => metas } as unknown as Document);
-    expect(metas.map((m) => m.content)).toEqual(["#6f98f0", "#6f98f0"]);
+    syncThemeColorMeta(THEME_COLOR_DARK, { querySelectorAll: () => metas } as unknown as Document);
+    expect(metas.map((m) => m.content)).toEqual(["#131313", "#131313"]);
   });
 });

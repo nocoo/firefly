@@ -159,7 +159,7 @@ export function BackupPage(p: {
   ) : (
     <div className="divide-y divide-basalt-border">
       {history.recent_backups.map((e) => (
-        <div key={e.id} className="flex items-center justify-between py-2 text-sm">
+        <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="flex min-w-0 items-center gap-3">
             <Badge tone={e.environment === "prod" ? "success" : "warning"}>{e.environment}</Badge>
             <span className={`truncate font-mono text-xs ${MUTED}`}>{e.tag}</span>
@@ -207,7 +207,7 @@ export function BackupPage(p: {
           </Button>
         </div>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" icon={<Plug />} onClick={onTest} disabled={isBusy}>
           {busy === "test" ? "测试中..." : "测试连接"}
         </Button>
@@ -250,7 +250,9 @@ export function BackupPage(p: {
           <ClipboardText text={text} copyLabel={`复制 ${label}`} />
         </div>
       ))}
-      <div className={`rounded-basalt-md bg-basalt-well p-3 font-mono text-xs ${MUTED}`}>
+      <div
+        className={`overflow-x-auto rounded-basalt-md bg-basalt-well p-3 font-mono text-xs ${MUTED}`}
+      >
         <div>curl -X POST {pullUrl} \</div>
         <div className="pl-4">-H &quot;X-Webhook-Key: {pullKey}&quot;</div>
       </div>

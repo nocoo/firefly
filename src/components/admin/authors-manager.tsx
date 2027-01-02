@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@nocoo/basalt/components/badge";
 import { Button } from "@nocoo/basalt/components/button";
@@ -39,15 +39,7 @@ async function fetchProfileTrial(hash: string) {
   return { status: res.status, body: (await res.json().catch(() => null)) as unknown };
 }
 
-function ProfileLookupDialog({
-  author,
-  siteUrl,
-  onClose,
-}: {
-  author: HumanWithAvatarUrl;
-  siteUrl: string;
-  onClose: () => void;
-}) {
+function ProfileLookupBody({ author, siteUrl }: { author: HumanWithAvatarUrl; siteUrl: string }) {
   const [trial, setTrial] = useState<{ status: number; body: unknown } | null>(null);
   const [trying, setTrying] = useState(false);
   const [tryError, setTryError] = useState<string | null>(null);
@@ -92,62 +84,81 @@ function ProfileLookupDialog({
   }, [author.emailHash]);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="xl" closeLabel="关闭">
+    <div className="space-y-4">
+      <div>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-basalt-muted-foreground">说明</span>
+          <CopyButton text={brief} variant="ghost" title="Copy" />
+        </div>
+        <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-basalt-md border border-basalt-border bg-basalt-secondary p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
+          {brief}
+        </pre>
+      </div>
+      <div>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-basalt-muted-foreground">测试调用</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => author.emailHash && void runTrial(author.emailHash)}
+            disabled={!author.emailHash || trying}
+          >
+            {trying ? "请求中…" : trial ? "再试一次" : "尝试请求"}
+          </Button>
+          {!author.emailHash && (
+            <span className="text-xs text-basalt-muted-foreground">先给这位作者填邮箱才能试。</span>
+          )}
+          {author.emailHash && author.profile_public !== 1 && (
+            <span className="text-xs text-basalt-muted-foreground">未公开时会返回空结果。</span>
+          )}
+        </div>
+        {tryError && <p className="text-sm text-basalt-danger">{tryError}</p>}
+        {trial && (
+          <div className="rounded-basalt-md border border-basalt-border bg-basalt-secondary">
+            <div className="flex items-center justify-between border-b border-basalt-border px-3 py-2">
+              <span className="text-xs font-medium text-basalt-muted-foreground">
+                HTTP {trial.status}
+              </span>
+              <CopyButton text={JSON.stringify(trial.body, null, 2)} variant="ghost" title="Copy" />
+            </div>
+            <pre className="max-h-52 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
+              {JSON.stringify(trial.body, null, 2)}
+            </pre>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProfileLookupDialog({
+  author,
+  siteUrl,
+  onClose,
+  returnFocusRef,
+}: {
+  author: HumanWithAvatarUrl | null;
+  siteUrl: string;
+  onClose: () => void;
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <Dialog open={Boolean(author)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        size="xl"
+        closeLabel="关闭"
+        onCloseAutoFocus={(event) => {
+          if (returnFocusRef.current) {
+            event.preventDefault();
+            returnFocusRef.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>公开资料查询</DialogTitle>
           <DialogDescription>用邮箱的 SHA-256 调用接口，换取公开姓名和头像。</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-basalt-muted-foreground">说明</span>
-              <CopyButton text={brief} variant="ghost" title="Copy" />
-            </div>
-            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-basalt-md border border-basalt-border bg-basalt-secondary p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
-              {brief}
-            </pre>
-          </div>
-          <div>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-basalt-muted-foreground">测试调用</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => author.emailHash && void runTrial(author.emailHash)}
-                disabled={!author.emailHash || trying}
-              >
-                {trying ? "请求中…" : trial ? "再试一次" : "尝试请求"}
-              </Button>
-              {!author.emailHash && (
-                <span className="text-xs text-basalt-muted-foreground">
-                  先给这位作者填邮箱才能试。
-                </span>
-              )}
-              {author.emailHash && author.profile_public !== 1 && (
-                <span className="text-xs text-basalt-muted-foreground">未公开时会返回空结果。</span>
-              )}
-            </div>
-            {tryError && <p className="text-sm text-basalt-danger">{tryError}</p>}
-            {trial && (
-              <div className="rounded-basalt-md border border-basalt-border bg-basalt-secondary">
-                <div className="flex items-center justify-between border-b border-basalt-border px-3 py-2">
-                  <span className="text-xs font-medium text-basalt-muted-foreground">
-                    HTTP {trial.status}
-                  </span>
-                  <CopyButton
-                    text={JSON.stringify(trial.body, null, 2)}
-                    variant="ghost"
-                    title="Copy"
-                  />
-                </div>
-                <pre className="max-h-52 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-basalt-foreground">
-                  {JSON.stringify(trial.body, null, 2)}
-                </pre>
-              </div>
-            )}
-          </div>
-        </div>
+        {author && <ProfileLookupBody key={author.id} author={author} siteUrl={siteUrl} />}
         <DialogFooter>
           <Button onClick={onClose}>关闭</Button>
         </DialogFooter>
@@ -167,6 +178,7 @@ export function AuthorsManager({
   const { confirm, dialogProps } = useConfirm();
   const [authors, setAuthors] = useState(initialAuthors);
   const [lookupAuthor, setLookupAuthor] = useState<HumanWithAvatarUrl | null>(null);
+  const lookupTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const handleSetDefault = async (author: HumanWithAvatarUrl) => {
     try {
@@ -279,7 +291,10 @@ export function AuthorsManager({
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => setLookupAuthor(author)}
+                        onClick={(event) => {
+                          lookupTriggerRef.current = event.currentTarget;
+                          setLookupAuthor(author);
+                        }}
                         aria-label="公开资料查询"
                         title="公开资料查询"
                       >
@@ -312,13 +327,12 @@ export function AuthorsManager({
         </div>
       </LayerCard>
 
-      {lookupAuthor && (
-        <ProfileLookupDialog
-          author={lookupAuthor}
-          siteUrl={siteUrl}
-          onClose={() => setLookupAuthor(null)}
-        />
-      )}
+      <ProfileLookupDialog
+        author={lookupAuthor}
+        siteUrl={siteUrl}
+        onClose={() => setLookupAuthor(null)}
+        returnFocusRef={lookupTriggerRef}
+      />
       <ConfirmDialog {...dialogProps} />
     </div>
   );

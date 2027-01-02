@@ -148,8 +148,8 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
   return (
     <div className="space-y-6">
       {pageHeader}
-      <div className="grid gap-6 lg:grid-cols-10">
-        <div className="space-y-6 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-10">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <TrafficTrend daily={summary.daily} />
           <Tabs
             value={activeTab}
@@ -176,10 +176,10 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
                 role="status"
                 aria-busy="true"
                 aria-label="正在加载来源统计"
-                className="grid gap-4 lg:grid-cols-2"
+                className="grid grid-cols-1 gap-4 lg:grid-cols-2"
               >
                 {[0, 1].map((i) => (
-                  <LayerCard key={i} className="space-y-3" aria-hidden="true">
+                  <LayerCard key={i} className="min-w-0 space-y-3" aria-hidden="true">
                     <Skeleton height={16} width="60%" />
                     {[0, 1, 2, 3, 4].map((j) => (
                       <Skeleton key={j} height={16} />
@@ -193,7 +193,7 @@ export function AnalyticsDashboard({ contentStats }: { contentStats?: ContentSta
           </Tabs>
         </div>
 
-        <div className="space-y-4 lg:col-span-3">
+        <div className="min-w-0 space-y-4 lg:col-span-3">
           {contentItems.length > 0 && (
             <div className="space-y-2">
               {contentItems.map(([Icon, label, value], i) => (

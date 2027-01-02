@@ -46,6 +46,13 @@
   .blog-shell *:focus-visible {
     outline-color: var(--blog-accent);
   }
+  html {
+    background-color: hsl(var(--basalt-background));
+  }
+  html,
+  body {
+    min-height: 100%;
+  }
   body {
     @apply bg-basalt-background text-basalt-foreground;
     font-family: var(--ff-sans);

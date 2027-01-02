@@ -75,7 +75,7 @@ function HumanTab({ data }: { data: HumanDetailResponse }) {
           {formatNumber(data.recent24h)}
         </span>
       </LayerCard>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="热门页面">
           <RankedTable rows={toPageRows(data.topPages)} nameLabel="页面" />
         </Panel>
@@ -88,7 +88,7 @@ function HumanTab({ data }: { data: HumanDetailResponse }) {
           />
         </Panel>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="设备">
           <DonutWithLegend
             items={data.devices.map((d) => ({ name: d.deviceType, value: d.count }))}
@@ -126,7 +126,7 @@ function BotDetailTab({
 }) {
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="爬虫分布">
           <DonutWithLegend items={data.bots.map((b) => ({ name: b.botName, value: b.count }))} />
         </Panel>
@@ -161,7 +161,7 @@ function OtherBotTab({ data }: { data: OtherBotDetailResponse }) {
           items={data.byCategory.map((c) => ({ name: c.category, value: c.count }))}
         />
       </Panel>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="社交爬虫">
           <DonutWithLegend
             items={data.socialBots.map((b) => ({ name: b.botName, value: b.count }))}

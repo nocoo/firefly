@@ -9,6 +9,7 @@ import {
   AvatarImage,
   Link,
   Sidebar,
+  SidebarAction,
   SidebarBrand,
   SidebarFooter,
   SidebarGroup,
@@ -44,9 +45,8 @@ import {
 import { useCommandPalette } from "@/components/admin/command-palette";
 import { APP_VERSION } from "@/lib/version";
 
-type NavEntry = readonly [title: string, href: string, icon: React.ElementType, external?: boolean];
+type NavEntry = readonly [title: string, href: string, icon: React.ElementType];
 
-const VISIT_SITE: NavEntry = ["访问站点", "/", ExternalLink, true];
 const NAV_GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<NavEntry>]> = [
   [
     "概览",
@@ -83,9 +83,9 @@ const NAV_GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<NavEntry>]> = [
   ],
 ];
 const ALL_ITEMS = NAV_GROUPS.flatMap(([, items]) => items);
-const EXTERNAL_CLASS = "my-basalt-space-lg bg-basalt-primary text-basalt-primary-foreground";
 
 interface AdminSidebarProps {
+  className?: string;
   resizable?: boolean;
   onMobileDismiss?: () => void;
   user: {
@@ -98,30 +98,26 @@ interface AdminSidebarProps {
 function AdminSidebarNav({
   pathname,
   onNavigate,
+  onMobileDismiss,
 }: {
   pathname: string;
-  onNavigate: (
-    href: string,
-    external: boolean | undefined,
-    event: MouseEvent<HTMLButtonElement>,
-  ) => void;
+  onNavigate: (href: string, event: MouseEvent<HTMLButtonElement>) => void;
+  onMobileDismiss?: () => void;
 }) {
   const { collapsed, peeking } = useSidebar();
   const { setOpen: openSearch } = useCommandPalette();
   const rail = collapsed && !peeking;
 
-  const renderItem = ([title, href, Icon, external]: NavEntry) => {
+  const renderItem = ([title, href, Icon]: NavEntry) => {
     const active =
-      !external &&
-      (href === "/admin"
+      href === "/admin"
         ? pathname === "/admin"
-        : pathname === href || pathname.startsWith(`${href}/`));
+        : pathname === href || pathname.startsWith(`${href}/`);
     const shared = {
       active,
       "aria-label": title,
-      className: external ? EXTERNAL_CLASS : "",
-      onClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, external, e),
-      onAuxClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, external, e),
+      onClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, e),
+      onAuxClick: (e: MouseEvent<HTMLButtonElement>) => onNavigate(href, e),
     };
     if (rail) {
       return (
@@ -141,13 +137,6 @@ function AdminSidebarNav({
       <SidebarItem key={href} {...shared}>
         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         <span className="flex-1 truncate text-left">{title}</span>
-        {external && (
-          <ExternalLink
-            className="h-3 w-3 shrink-0 text-basalt-primary-foreground/80"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-        )}
       </SidebarItem>
     );
   };
@@ -156,12 +145,22 @@ function AdminSidebarNav({
     <SidebarNav aria-label="管理导航">
       <SidebarSearch
         shortcut="⌘K"
-        onClick={() => openSearch(true)}
+        onClick={() => {
+          onMobileDismiss?.();
+          openSearch(true);
+        }}
         aria-label={rail ? "搜索 (⌘K)" : undefined}
       >
         搜索
       </SidebarSearch>
-      {renderItem(VISIT_SITE)}
+      <SidebarAction
+        variant="primary"
+        className="my-basalt-space-lg"
+        icon={<ExternalLink aria-hidden="true" />}
+        onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
+      >
+        访问站点
+      </SidebarAction>
       {rail
         ? ALL_ITEMS.map(renderItem)
         : NAV_GROUPS.map(([label, items]) => (
@@ -173,17 +172,18 @@ function AdminSidebarNav({
   );
 }
 
-export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminSidebarProps) {
+export function AdminSidebar({
+  className,
+  resizable = true,
+  onMobileDismiss,
+  user,
+}: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const navigate = (
-    href: string,
-    external: boolean | undefined,
-    e: MouseEvent<HTMLButtonElement>,
-  ) => {
+  const navigate = (href: string, e: MouseEvent<HTMLButtonElement>) => {
     if (e.type === "auxclick" && e.button !== 1) return;
-    if (external || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
       window.open(href, "_blank", "noopener,noreferrer");
     } else {
       router.push(href);
@@ -199,7 +199,7 @@ export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminS
 
   return (
     <TooltipProvider delayDuration={0}>
-      <Sidebar resizable={resizable}>
+      <Sidebar className={className} resizable={resizable}>
         <SidebarHeader>
           <SidebarBrand
             logo={
@@ -218,7 +218,11 @@ export function AdminSidebar({ resizable = true, onMobileDismiss, user }: AdminS
             }
           />
         </SidebarHeader>
-        <AdminSidebarNav pathname={pathname} onNavigate={navigate} />
+        <AdminSidebarNav
+          pathname={pathname}
+          onNavigate={navigate}
+          {...(onMobileDismiss ? { onMobileDismiss } : {})}
+        />
         <SidebarFooter>
           <SidebarUser
             avatar={

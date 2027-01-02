@@ -96,7 +96,7 @@ function WechatImageField({ id, label, value, onChange }: ImgProps) {
   const fileAria = `选择${label}文件`;
 
   return (
-    <div className="space-y-2" onPaste={onPaste}>
+    <div className="min-w-0 space-y-2" onPaste={onPaste}>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
@@ -219,7 +219,7 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
       setLink(idx, { ...link, [k]: e.target.value });
     const rm = () => removeLink(idx);
     return (
-      <div key={idx} className="flex items-start gap-2">
+      <div key={idx} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
         <Select value={brand} onValueChange={(b) => setLink(idx, { ...link, brand: b })}>
           <SelectTrigger aria-label={name.trim() || "社交平台"} className="w-32 shrink-0">
             <SelectValue />
@@ -233,7 +233,12 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
           </SelectContent>
         </Select>
         <Input value={name} onChange={set("name")} placeholder="名称" className="w-28 shrink-0" />
-        <Input value={url} onChange={set("url")} placeholder="链接" className="flex-1" />
+        <Input
+          value={url}
+          onChange={set("url")}
+          placeholder="链接"
+          className="min-w-0 flex-1 basis-40 sm:basis-auto"
+        />
         <Button variant="ghost" size="icon-sm" onClick={rm} title="移除" aria-label="移除">
           <X className="text-basalt-danger" aria-hidden="true" />
         </Button>
@@ -295,7 +300,7 @@ export function SiteIdentityForm(p: { settings: SiteSettings; logoUrl: string | 
         <Field htmlFor="wechat-name" label="公众号名称">
           <Input id="wechat-name" maxLength={255} value={wechatName} onChange={onWechat} />
         </Field>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {WECHAT_IMAGES.map(([id, l, k]) => (
             <WechatImageField key={k} id={id} label={l} value={form[k]} onChange={setKey(k)} />
           ))}

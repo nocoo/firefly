@@ -123,11 +123,11 @@ export function SystemMonitorDashboard() {
   return (
     <div className="space-y-6">
       {header}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ icon: Icon, label, value, subtext, trend }, i) => (
           <LayerCard
             key={label}
-            className="animate-fade-up"
+            className="min-w-0 animate-fade-up"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <div className="flex items-center justify-between">

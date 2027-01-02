@@ -79,10 +79,10 @@ const DATE_FMT: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", 
 const GRID_SIZES =
   "(max-width: 640px) 33vw, (max-width: 768px) 20vw, (max-width: 1024px) 12.5vw, (max-width: 1280px) 10vw, (max-width: 1536px) 8.3vw, 6.25vw";
 const CARD_CLS =
-  "group relative aspect-square cursor-pointer overflow-hidden rounded-basalt-sm border border-basalt-border bg-basalt-secondary";
+  "group relative min-w-0 aspect-square cursor-pointer overflow-hidden rounded-basalt-sm border border-basalt-border bg-basalt-secondary";
 const IMG_CLS = "object-cover transition-transform group-hover:scale-105";
 const ICON_SM = "h-3.5 w-3.5 shrink-0";
-const Q_CLS = "min-w-44 flex-1";
+const Q_CLS = "min-w-0 flex-1 sm:min-w-44";
 
 const isImg = (m: string) => m.startsWith("image/") && !m.includes("svg");
 const fmtDate = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, DATE_FMT);

@@ -104,8 +104,8 @@ export function AiAgentForm({
       />
 
       <LayerCard>
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="min-w-0 space-y-4">
             <Field label="名称 *">
               <Input
                 value={name}
@@ -121,7 +121,7 @@ export function AiAgentForm({
                   setSlug(toAsciiSlug(e.target.value));
                 }}
                 placeholder="如：tech-writer"
-                className="font-mono text-sm"
+                className="font-mono"
               />
             </Field>
             <Field
@@ -158,7 +158,7 @@ export function AiAgentForm({
             {!isNew && agent && (
               <Field label="Author ID" hint="通过 MCP 创建文章时，在 author_id 字段使用此 ID">
                 <div className="rounded-basalt-md border border-basalt-border bg-basalt-card px-3 py-2">
-                  <code className="select-all font-mono text-xs text-basalt-foreground">
+                  <code className="break-all select-all font-mono text-xs text-basalt-foreground">
                     {agent.id}
                   </code>
                 </div>

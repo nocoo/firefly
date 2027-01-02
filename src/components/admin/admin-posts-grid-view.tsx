@@ -91,7 +91,7 @@ export function AdminPostsGridView({
           const selected = selectedIds.has(post.id);
           const editHref = `/admin/posts/${post.id}/edit`;
           return (
-            <LayerCard key={post.id} outlined={selected} className="group relative">
+            <LayerCard key={post.id} outlined={selected} className="group relative min-w-0">
               <div
                 className={`absolute top-2 left-2 z-10 transition-opacity ${
                   selected
@@ -160,7 +160,7 @@ export function AdminPostsGridView({
                 </Link>
               </LayerCard.Body>
               <LayerCard.Footer className="justify-start">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={STATUS_TONES[post.status as PostStatus] ?? "neutral"}>
                     {POST_STATUS_LABELS[post.status as PostStatus] ?? post.status}
                   </Badge>

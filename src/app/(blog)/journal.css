@@ -49,7 +49,7 @@
   --blog-content-padding: clamp(28px, 3.6vw, 56px);
   --blog-topbar-h: 80px;
   --blog-topbar-offset: calc(var(--blog-topbar-h) + env(safe-area-inset-top, 0px));
-  min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
   background: var(--blog-bg);
   color: var(--blog-text);

@@ -21,7 +21,7 @@ export function AdminPageHeader({
   return (
     <div data-admin-page-header className="min-w-0 space-y-basalt-layout">
       <div className="flex min-w-0 items-start gap-2">
-        <Button variant="ghost" size="icon" asChild className="shrink-0">
+        <Button variant="ghost" size="icon" asChild>
           <Link href={backHref} aria-label={backLabel} title={backLabel}>
             <ArrowLeft aria-hidden="true" />
           </Link>

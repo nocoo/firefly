@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Badge } from "@nocoo/basalt/components/badge";
@@ -35,19 +35,32 @@ export interface AgentWithAvatarUrl extends AiAgentWithCategory {
 }
 
 export function NewAgentModal({
+  open = true,
   agentName,
   agentId,
   prompt,
   onClose,
+  returnFocusRef,
 }: {
+  open?: boolean;
   agentName: string;
   agentId: string;
   prompt: string;
   onClose: () => void;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="lg" closeLabel="关闭">
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        size="lg"
+        closeLabel="关闭"
+        onCloseAutoFocus={(event) => {
+          if (returnFocusRef?.current) {
+            event.preventDefault();
+            returnFocusRef.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{agentName}</DialogTitle>
           <DialogDescription>代理创建成功！复制以下信息以连接。</DialogDescription>
@@ -114,8 +127,10 @@ export function AiAgentsManager({
     prompt: string;
   } | null>(null);
   const [loadingPrompt, setLoadingPrompt] = useState(false);
+  const promptTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const handleShowPrompt = async (agent: AgentWithAvatarUrl) => {
+  const handleShowPrompt = async (agent: AgentWithAvatarUrl, trigger?: HTMLButtonElement) => {
+    promptTriggerRef.current = trigger ?? null;
     setLoadingPrompt(true);
     try {
       setActivePrompt(await fetchAgentPrompt(agent, mcpUrl));
@@ -250,7 +265,7 @@ export function AiAgentsManager({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() => void handleShowPrompt(agent)}
+                          onClick={(event) => void handleShowPrompt(agent, event.currentTarget)}
                           aria-label="显示提示词"
                           title="显示提示词"
                         >
@@ -277,7 +292,14 @@ export function AiAgentsManager({
         </LayerCard>
       )}
 
-      {activePrompt && <NewAgentModal {...activePrompt} onClose={() => setActivePrompt(null)} />}
+      <NewAgentModal
+        open={Boolean(activePrompt)}
+        agentName={activePrompt?.agentName ?? ""}
+        agentId={activePrompt?.agentId ?? ""}
+        prompt={activePrompt?.prompt ?? ""}
+        onClose={() => setActivePrompt(null)}
+        returnFocusRef={promptTriggerRef}
+      />
       <Dialog open={loadingPrompt}>
         <DialogContent size="sm" showCloseButton={false} aria-describedby={undefined}>
           <DialogTitle className="sr-only">加载提示词</DialogTitle>
