@@ -10,7 +10,7 @@ import { Toaster } from "@nocoo/basalt/components/toast";
 import { LinkProvider } from "@nocoo/basalt/providers/link";
 import { CommandPalette, CommandPaletteProvider } from "@/components/admin/command-palette";
 import { AdminSidebar } from "@/components/admin/sidebar";
-import { useIsMobile, useIsTablet } from "@/hooks/use-mobile";
+import { useIsTablet } from "@/hooks/use-mobile";
 
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "概览",
@@ -83,7 +83,6 @@ interface AdminShellProps {
 }
 
 export function AdminShell({ user, children }: AdminShellProps) {
-  const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const [collapsed, setCollapsed] = useState(isTablet);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -113,11 +112,9 @@ export function AdminShell({ user, children }: AdminShellProps) {
         <AppShell>
           <AppSkipLink>跳至主要内容</AppSkipLink>
 
-          {!isMobile ? (
-            <SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
-              <AdminSidebar user={user} />
-            </SidebarProvider>
-          ) : null}
+          <SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
+            <AdminSidebar user={user} className="hidden md:flex" />
+          </SidebarProvider>
 
           <SidebarDrawer
             id={mobileSheetId}
@@ -137,14 +134,13 @@ export function AdminShell({ user, children }: AdminShellProps) {
           <AppMain>
             <AppHeader
               leading={
-                isMobile ? (
-                  <AppHeaderMenuButton
-                    ref={mobileTriggerRef}
-                    label="打开导航"
-                    aria-controls={mobileSheetId}
-                    onClick={() => setMobileOpen(true)}
-                  />
-                ) : null
+                <AppHeaderMenuButton
+                  ref={mobileTriggerRef}
+                  label="打开导航"
+                  aria-controls={mobileSheetId}
+                  onClick={() => setMobileOpen(true)}
+                  className="md:hidden"
+                />
               }
               breadcrumbsLabel="面包屑导航"
               breadcrumbs={breadcrumbs}
@@ -171,9 +167,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
               }
             />
 
-            <div className="flex min-h-0 flex-1 flex-col px-basalt-space-lg pb-basalt-space-lg md:px-basalt-layout-sm md:pb-basalt-layout-sm">
-              <ContentIsland>{children}</ContentIsland>
-            </div>
+            <ContentIsland>{children}</ContentIsland>
           </AppMain>
 
           <Toaster />

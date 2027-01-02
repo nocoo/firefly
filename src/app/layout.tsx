@@ -29,11 +29,13 @@ const ibmPlexSerif = IBM_Plex_Serif({
 });
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLOR_LIGHT },
     { media: "(prefers-color-scheme: dark)", color: THEME_COLOR_DARK },
   ],
-  viewportFit: "cover",
 };
 
 export async function generateMetadata(): Promise<Metadata> {

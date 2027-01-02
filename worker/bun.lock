@@ -21,7 +21,7 @@
     "sharp": ">=0.35.6",
     "undici": "7.30.1",
     "vite": ">=8.4.1",
-    "ws": ">=8.23.0",
+    "ws": ">=8.23.4",
   },
   "packages": {
     "@cloudflare/build-output-utils": ["@cloudflare/build-output-utils@1.0.0", "", { "dependencies": { "@cloudflare/config": "1.0.0" } }, "sha512-xhImRDZSyBr1KqzxipIo325NjysfaX9NMEqVX6FQmUc9N5iYb5U6zwv9IBigngzZNDgUCl0fbH3eHjjENUtGnA=="],
@@ -240,7 +240,7 @@
 
     "workerd": ["workerd@1.20261207.1", "", { "optionalDependencies": { "@cloudflare/workerd-darwin-64": "1.20261207.1", "@cloudflare/workerd-darwin-arm64": "1.20261207.1", "@cloudflare/workerd-linux-64": "1.20261207.1", "@cloudflare/workerd-linux-arm64": "1.20261207.1", "@cloudflare/workerd-windows-64": "1.20261207.1" }, "bin": { "workerd": "bin/workerd" } }, "sha512-vOuf9okxAHmCPuWjlH1sb/iM/1K/GWMOv9IKXujErf8fSoZ/Gt7MEHmTBG8cMQImEVECo4yd9jPfaCgm3lRZwA=="],
 
-    "ws": ["ws@8.23.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="],
+    "ws": ["ws@8.23.4", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw=="],
 
     "youch": ["youch@4.1.0-beta.10", "", { "dependencies": { "@poppinss/colors": "^4.1.5", "@poppinss/dumper": "^0.6.4", "@speed-highlight/core": "^1.2.7", "cookie": "^1.0.2", "youch-core": "^0.3.3" } }, "sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ=="],
 

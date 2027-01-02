@@ -179,7 +179,7 @@ export function MemoryHistoryChart({
         </ResponsiveContainer>
       </div>
       <div
-        className={`flex justify-center gap-6 text-xs text-basalt-muted-foreground ${isFull ? "mt-4" : "mt-2"}`}
+        className={`flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-basalt-muted-foreground ${isFull ? "mt-4" : "mt-2"}`}
       >
         {[
           [COLORS[0], isFull ? "堆内存" : "Heap Used", false],
@@ -255,7 +255,7 @@ export function SystemMemoryCard() {
       </LayerCard.Header>
       <LayerCard.Body className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cells.map(({ icon: Icon, label, value, unit, sub }) => (
-          <div key={label} className="space-y-1">
+          <div key={label} className="min-w-0 space-y-1">
             <div className="flex items-center gap-1 truncate text-xs text-basalt-muted-foreground">
               <Icon className="h-3 w-3 shrink-0" />
               <span>{label}</span>

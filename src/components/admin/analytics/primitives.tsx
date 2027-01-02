@@ -100,7 +100,7 @@ export function toPageRows(pages: TopPageItem[]) {
 
 export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <LayerCard>
+    <LayerCard className="min-w-0">
       <h3 className="mb-3 text-sm font-medium text-basalt-foreground">{title}</h3>
       {children}
     </LayerCard>
@@ -196,7 +196,7 @@ export function DonutWithLegend({ items }: { items: { name: string; value: numbe
       </div>
       <div className="mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-2">
         {data.map((item) => (
-          <div key={item.name} className="flex items-center gap-2">
+          <div key={item.name} className="flex min-w-0 items-center gap-2">
             <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.fill }} />
             <span className="truncate text-xs text-basalt-muted-foreground">{item.name}</span>
             <span className="ml-auto text-xs font-medium text-basalt-foreground">

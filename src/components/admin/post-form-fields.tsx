@@ -104,7 +104,7 @@ const selectField = (
   onChange: (v: string) => void,
   opts: Opt[],
 ) => (
-  <Field htmlFor={id} label={label}>
+  <Field htmlFor={id} label={label} className="min-w-0">
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger id={id}>
         <SelectValue />
@@ -160,7 +160,7 @@ export function PostMetaFields(p: PostMetaFieldsProps) {
         </div>
         <Textarea id="excerpt" value={p.excerpt} onChange={onEx} rows={3} placeholder={EX_PH} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {selectField("status", "状态", p.status, onStatus, STATUS_OPTS)}
         {selectField("category", "分类", p.categoryId || EMPTY_CAT, onCat, catOpts)}
       </div>
@@ -281,13 +281,13 @@ export function PostReferenceFields(p: {
       <label htmlFor="reference-url" className={LBL_CLS}>
         {optLabel("引用链接", "可选")}
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         <Input
           id="reference-url"
           type="url"
           value={s.url}
           onChange={onUrl}
-          className="flex-1"
+          className="min-w-0 flex-1 basis-44 sm:basis-auto"
           placeholder={URL_PH}
         />
         <Button variant="outline" onClick={onUnfurl} disabled={unfurlDisabled}>

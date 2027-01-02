@@ -27,14 +27,16 @@ export function ImageLightbox({
       <DialogContent
         aria-describedby={undefined}
         closeLabel="关闭预览"
-        className={`max-h-[90vh] w-auto max-w-[90vw] overflow-hidden p-0 sm:w-auto sm:p-0 ${
-          hasPanel ? "" : "border-0 bg-transparent shadow-none"
+        className={`w-auto p-0 sm:w-auto sm:p-0 ${
+          hasPanel ? "overflow-y-auto" : "overflow-hidden border-0 bg-transparent shadow-none"
         }`}
       >
         <DialogTitle className="sr-only">{alt || "图片预览"}</DialogTitle>
         <div
-          className={`flex max-h-[90vh] overflow-hidden ${
-            hasPanel ? "flex-col bg-basalt-card md:flex-row" : "items-center justify-center"
+          className={`flex min-h-0 flex-1 ${
+            hasPanel
+              ? "flex-col bg-basalt-card md:flex-row"
+              : "items-center justify-center overflow-hidden"
           }`}
         >
           <div
@@ -46,7 +48,7 @@ export function ImageLightbox({
               <img
                 src={src}
                 alt={alt ?? ""}
-                className="max-h-[60vh] max-w-full rounded-basalt-sm object-contain md:max-h-[80vh]"
+                className="max-h-[60dvh] max-w-full rounded-basalt-sm object-contain md:max-h-[80dvh]"
               />
             )}
           </div>

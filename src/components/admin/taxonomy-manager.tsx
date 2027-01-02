@@ -173,8 +173,8 @@ export function TaxonomyManager({
             <LayerCard.Title>{editing ? `编辑${label}` : `新建${label}`}</LayerCard.Title>
           </LayerCard.Header>
           <LayerCard.Body className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field htmlFor="taxonomy-name" label="名称">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field htmlFor="taxonomy-name" label="名称" className="min-w-0">
                 <Input
                   id="taxonomy-name"
                   value={form.name}
@@ -182,7 +182,7 @@ export function TaxonomyManager({
                   placeholder="名称"
                 />
               </Field>
-              <Field htmlFor="taxonomy-slug" label="别名" error={slugError}>
+              <Field htmlFor="taxonomy-slug" label="别名" error={slugError} className="min-w-0">
                 <Input
                   id="taxonomy-slug"
                   value={form.slug}

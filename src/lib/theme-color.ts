@@ -1,6 +1,6 @@
-/** Hex of `--blog-accent` for Safari `theme-color` (meta cannot take oklch). */
-export const THEME_COLOR_LIGHT = "#1348dc";
-export const THEME_COLOR_DARK = "#6f98f0";
+/** Hex of `--basalt-background` (L0) for Safari `theme-color`. */
+export const THEME_COLOR_LIGHT = "#f2f2f2";
+export const THEME_COLOR_DARK = "#131313";
 
 export function themeColorFor(theme: string | undefined): string {
   return theme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;

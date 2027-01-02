@@ -219,7 +219,7 @@ export function PostForm({
         backLabel="返回文章"
       />
       <div className="flex gap-6">
-        <form onSubmit={handleSubmit} className="w-full space-y-6 lg:w-1/2 lg:min-w-0">
+        <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-6 lg:w-1/2">
           {error && <Banner tone="danger">{error}</Banner>}
           <Field
             htmlFor="title"
@@ -295,7 +295,7 @@ export function PostForm({
             onChange={setReference}
             onHasFetchedChange={setHasFetched}
           />
-          <div className="flex items-center gap-3 border-t border-basalt-border pt-4">
+          <div className="flex flex-wrap items-center gap-3 border-t border-basalt-border pt-4">
             <Button type="submit" disabled={saving} loading={saving}>
               {saving ? "保存中..." : isEditing ? "更新文章" : "创建文章"}
             </Button>
@@ -316,7 +316,7 @@ export function PostForm({
           <ConfirmDialog {...dialogProps} />
         </form>
 
-        <div className="sticky top-0 hidden h-[calc(100vh-var(--header-height)-12px-40px)] w-1/2 min-w-0 overflow-y-auto rounded-basalt-lg border border-basalt-border lg:block">
+        <div className="sticky top-0 hidden h-[calc(100dvh-var(--header-height)-12px-40px)] w-1/2 min-w-0 overflow-y-auto rounded-basalt-lg border border-basalt-border lg:block">
           <MarkdownPreview
             title={title}
             excerpt={excerpt}

@@ -30,9 +30,9 @@ export function AdminPageSkeleton({
         />
       ) : null}
       <div role="status" aria-busy="true" aria-label={label} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
-            <LayerCard key={i}>
+            <LayerCard key={i} className="min-w-0">
               <LayerCard.Body className="space-y-2">
                 <Skeleton className="h-3" width="48%" />
                 <Skeleton className="h-7" width="38%" />

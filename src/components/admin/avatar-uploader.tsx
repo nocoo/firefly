@@ -72,9 +72,9 @@ export function AvatarUploader({
   const isCircle = shape === "circle";
 
   return (
-    <div className={isCircle ? "flex items-center gap-4" : "space-y-4"}>
+    <div className={isCircle ? "flex min-w-0 items-center gap-4" : "min-w-0 space-y-4"}>
       {!isCircle && <span className="block text-sm font-medium text-basalt-foreground">头像</span>}
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap">
         <div
           className={`relative shrink-0 overflow-hidden border border-basalt-border bg-basalt-secondary ${
             isCircle ? "h-16 w-16 rounded-basalt-full" : "h-32 w-32 rounded-basalt-md"
@@ -115,7 +115,7 @@ export function AvatarUploader({
           )}
         </div>
 
-        <div className={isCircle ? "space-y-2 self-center" : "space-y-2"}>
+        <div className={isCircle ? "min-w-0 space-y-2 self-center" : "min-w-0 space-y-2"}>
           <input
             ref={fileInputRef}
             type="file"
@@ -126,7 +126,7 @@ export function AvatarUploader({
             }}
             className="hidden"
           />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant={isCircle ? "secondary" : "outline"}
               size={isCircle ? "md" : "sm"}

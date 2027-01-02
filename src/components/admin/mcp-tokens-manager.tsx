@@ -248,7 +248,7 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
         <li>复制令牌（仅显示一次），替换配置中的 YOUR_TOKEN。</li>
         <li>将配置粘贴到客户端的 MCP 设置文件中，然后重启客户端。</li>
       </ol>
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         <SegmentControl aria-label={TAB_LBL} value={tab} onValueChange={onTab} options={TABS} />
         <CodeBlock title={tab === "cli" ? "bash" : "json"}>
           {tab === "cli" ? cliCommand : clientConfig}
@@ -289,8 +289,12 @@ export function McpTokensManager({ tokens, mcpUrl }: { tokens: McpToken[]; mcpUr
           </LayerCard.Body>
         </LayerCard>
       )}
-      <div className="flex items-end gap-3">
-        <Field htmlFor="mcp-client-name" label="客户端名称" className="flex-1">
+      <div className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
+        <Field
+          htmlFor="mcp-client-name"
+          label="客户端名称"
+          className="w-full min-w-0 sm:w-auto sm:flex-1"
+        >
           <Input
             id="mcp-client-name"
             value={clientName}

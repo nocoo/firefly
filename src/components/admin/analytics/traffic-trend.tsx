@@ -57,7 +57,7 @@ export function TrafficTrend({ daily }: { daily: AnalyticsDailyTrend[] }) {
 
   return (
     <Panel title="流量趋势">
-      <div className="mb-3 flex items-center gap-4">
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {SERIES.map(([key, , legend, , color]) => (
           <div key={key} className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full" style={{ background: color }} />
