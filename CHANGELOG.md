@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.20.4 (2027-01-02)
+
+- chore(ui): upgrade @nocoo/basalt to ^3.10.5 and polish mobile Safari & 6-zone layout (#974)
+- Merge pull request #970 from nocoo/chore/deps-20261230
+- chore(deps): upgrade oxc-parser to 0.165.1
+- chore(deps): upgrade ai to 7.1.22
+- chore(deps): upgrade @aws-sdk/client-s3 to 3.1198.0
+
 ## v2.20.3 (2026-12-29)
 
 - fix(live): align web (`src/app/api/live/route.ts`) and D1 Worker (`worker/src/index.ts`, manual deploy) with `system1-live`: shared 2,000 ms deadline (`withDeadline`), `SELECT 1 AS ok` (`row?.ok === 1`), explicit `!env.DB` `503` with `status: "down"` and `checks.db`, remove raw `database.error` leak, structured `console.error` only on failure, and required headers (`application/json; charset=utf-8`, `no-store`, `noindex`, `nosniff`)
